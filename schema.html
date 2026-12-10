@@ -258,6 +258,7 @@
 		<div class="app-logo"><i class="fa-solid fa-route"></i> Tilago CMS</div>
 		<nav class="app-nav">
 			<a href="index.html">Prototip</a>
+			<a href="index.html?v=2">Prototip v2</a>
 			<a href="schema.html" class="active">DB shema</a>
 		</nav>
 	</header>
@@ -323,7 +324,7 @@
 			</div>
 			<div class="note-card">
 				<h3>Financije: <code>invoices</code></h3>
-				<p>Nova tablica <code>invoices</code> je temelj budućeg dijela CMS-a za računovodstvo: jedan red = jedan PDF računa. Sama datoteka ide preko <code>MediaStorage</code> na model <code>Invoice</code> (jedna datoteka po redu), a status, napomena i tko je što napravio su pravi stupci, pa se po njima može filtrirati i raditi izvještaje. "Račun usluga" (po usluzi) ima <code>type = service</code> i <code>service_booking_id</code>, a "Ostali računi" (po ponudi) <code>type = other</code> bez <code>service_booking_id</code>. Tab "Financije" je popis <code>invoices</code> po ponudi. Status <strong>Novo</strong> → <strong>Završeno</strong> (gumb) puni <code>completed_at</code> i <code>completed_by_user_id</code>. Brisanje računa je soft delete; brisanje ponude ili reda u <code>service_bookings</code> briše i njihove račune (CASCADE), a brisanje korisnika ostavlja račun s praznim <code>uploaded_by_user_id</code> / <code>completed_by_user_id</code> (SET NULL).</p>
+				<p>Nova tablica <code>invoices</code> je temelj budućeg dijela CMS-a za računovodstvo: jedan red = jedan PDF računa. Sama datoteka ide preko <code>MediaStorage</code> na model <code>Invoice</code> (jedna datoteka po redu), a status, napomena i tko je što napravio su pravi stupci, pa se po njima može filtrirati i raditi izvještaje. "Račun usluga" (po usluzi) ima <code>type = service</code> i <code>service_booking_id</code>, a "Ostali računi" (po ponudi) <code>type = other</code> bez <code>service_booking_id</code>. "Računi vodiča" (<code>type = guide</code>) su kao ostali računi, ali uz vodiča (<code>tour_guide_id</code>, obavezno; picker, napomena, PDF). Dvije verzije za testiranje: <strong>v1</strong> po ponudi (stupac uz Ostale račune, bez <code>service_booking_id</code>, picker nudi vodiče s timelinea ponude), <strong>v2</strong> po usluzi (stupac u redu usluge, s <code>service_booking_id</code>, picker nudi vodiče te usluge). Tab "Financije" je popis <code>invoices</code> po ponudi. Status <strong>Novo</strong> → <strong>Završeno</strong> (gumb) puni <code>completed_at</code> i <code>completed_by_user_id</code>. Brisanje računa je soft delete; brisanje ponude ili reda u <code>service_bookings</code> briše i njihove račune (CASCADE), a brisanje korisnika ostavlja račun s praznim <code>uploaded_by_user_id</code> / <code>completed_by_user_id</code> (SET NULL).</p>
 			</div>
 			<div class="note-card">
 				<h3>Napomene za najavu</h3>
@@ -451,7 +452,8 @@
 					{ name: 'id', type: 'char(36)', key: 'PK' },
 					{ name: 'offer_id', type: 'char(36)', key: 'FK', note: 'ON DELETE CASCADE · svaki račun pripada ponudi' },
 					{ name: 'service_booking_id', type: 'char(36)', key: 'FK', nullable: true, note: 'ON DELETE CASCADE · račun usluge · null = ostali računi ponude' },
-					{ name: 'type', type: 'varchar(20)', note: 'enum: service | other · service ⇔ service_booking_id postavljen' },
+					{ name: 'type', type: 'varchar(20)', note: 'enum: service | guide | other · service ⇔ service_booking_id postavljen · guide: v1 bez, v2 s service_booking_id' },
+					{ name: 'tour_guide_id', type: 'char(36)', key: 'FK', nullable: true, references: 'tour_guides', note: 'ON DELETE SET NULL · samo za type = guide · vodič iz pickera' },
 					{ name: 'status', type: 'varchar(20)', note: 'enum: new | completed · default new' },
 					{ name: 'note', type: 'varchar(2500)', nullable: true, note: 'napomena iz modala, vidi se u Financijama' },
 					{ name: 'uploaded_by_user_id', type: 'char(36)', key: 'FK', nullable: true, references: 'users', note: 'ON DELETE SET NULL' },

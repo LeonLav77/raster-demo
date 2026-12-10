@@ -640,6 +640,7 @@
 		.col-status { width: 120px; }
 		.col-najava { width: 128px; }
 		.col-racun { width: 92px; }
+		.col-racun-vodica { width: 104px; }
 		.invoice-cell { display: flex; align-items: center; gap: 4px; }
 		.invoice-add { padding: 3px 6px; }
 
@@ -1252,7 +1253,8 @@
 		}
 
 		.upload-file .finance-file-name { min-width: 0; }
-		.upload-file .form-input { grid-column: 1 / -1; width: 100%; }
+		.upload-file .form-input,
+		.upload-file .form-select { grid-column: 1 / -1; width: 100%; }
 
 		.btn-primary { background: var(--primary); color: #fff; }
 		.btn-primary:hover { background: #056ee9; }
@@ -1451,9 +1453,13 @@
 	<header class="app-header">
 		<div class="app-logo"><i class="fa-solid fa-route"></i> Tilago CMS</div>
 		<nav class="app-nav">
-			<a href="index.html" class="active">Prototip</a>
+			<a href="index.html" data-version="v1">Prototip</a>
+			<a href="index.html?v=2" data-version="v2">Prototip v2</a>
 			<a href="schema.html">DB shema</a>
 		</nav>
+		<script>
+			document.querySelector('.app-nav a[data-version="' + (new URLSearchParams(location.search).get('v') === '2' ? 'v2' : 'v1') + '"]').classList.add('active');
+		</script>
 		<button type="button" class="btn btn-light demo-reset" title="Vraća prototip na stanje prije dodavanja novih usluga" onclick="resetToBaseline()">
 			<i class="fa-solid fa-rotate-left"></i> Reset
 		</button>
@@ -1693,10 +1699,12 @@
 											<td class="col-status" title="Izračunata vrijednost, ne sprema se">Status usluge</td>
 											<td class="col-najava">Najava partneru</td>
 											<td class="col-racun">Račun usluga</td>
+											<td class="col-racun-vodica" x-show="rasterVersion === 'v2'">Računi vodiča</td>
 										</tr>
 									</table>
 								</th>
 								<th>Ostali računi</th>
+								<th x-show="rasterVersion === 'v1'">Računi vodiča</th>
 								<th>Spremno za<br>zatvaranje</th>
 							</tr>
 						</thead>
@@ -1804,10 +1812,23 @@
 															</button>
 														</div>
 													</td>
+													<td class="col-racun-vodica" x-show="rasterVersion === 'v2'">
+														<div class="invoice-cell">
+															<button type="button" class="btn btn-xs btn-dashed" x-show="guideInvoicesOf(offer, service).length === 0" title="Učitaj PDF računa vodiča za ovu uslugu" @click="openInvoiceModal(offer, service, 'guide')">
+																<i class="fa-solid fa-upload"></i> PDF
+															</button>
+															<button type="button" class="badge badge-success status-toggle nowrap" x-show="guideInvoicesOf(offer, service).length" title="Prikaži u Financijama" @click="openFinance(offer)">
+																<i class="fa-solid fa-check"></i> <span x-text="guideInvoicesOf(offer, service).length + ' PDF'"></span>
+															</button>
+															<button type="button" class="btn btn-xs btn-dashed invoice-add" x-show="guideInvoicesOf(offer, service).length" title="Učitaj još PDF-ova" @click="openInvoiceModal(offer, service, 'guide')">
+																<i class="fa-solid fa-plus"></i>
+															</button>
+														</div>
+													</td>
 												</tr>
 											</template>
 											<template x-if="servicesOf(offer).length === 0">
-												<tr><td colspan="7" class="empty-row">Nema usluga u itineraru</td></tr>
+												<tr><td :colspan="rasterVersion === 'v2' ? 8 : 7" class="empty-row">Nema usluga u itineraru</td></tr>
 											</template>
 										</table>
 									</td>
@@ -1816,13 +1837,26 @@
 											<i class="fa-solid fa-upload"></i> PDF
 										</button>
 									</td>
+									<td x-show="rasterVersion === 'v1'">
+										<div class="invoice-cell">
+											<button type="button" class="btn btn-xs btn-dashed nowrap" x-show="guideInvoicesOf(offer).length === 0" title="Učitaj račune vodiča (PDF)" @click="openInvoiceModal(offer, null, 'guide')">
+												<i class="fa-solid fa-upload"></i> PDF
+											</button>
+											<button type="button" class="badge badge-success status-toggle nowrap" x-show="guideInvoicesOf(offer).length" title="Prikaži u Financijama" @click="openFinance(offer)">
+												<i class="fa-solid fa-check"></i> <span x-text="guideInvoicesOf(offer).length + ' PDF'"></span>
+											</button>
+											<button type="button" class="btn btn-xs btn-dashed invoice-add" x-show="guideInvoicesOf(offer).length" title="Učitaj još PDF-ova" @click="openInvoiceModal(offer, null, 'guide')">
+												<i class="fa-solid fa-plus"></i>
+											</button>
+										</div>
+									</td>
 									<td style="text-align: center;">
 										<span class="check" @click="comingSoon('Spremno za zatvaranje')"></span>
 									</td>
 								</tr>
 							</template>
 							<template x-if="filteredOffers.length === 0">
-								<tr><td colspan="12" class="empty-row">Nema rezultata</td></tr>
+								<tr><td :colspan="rasterVersion === 'v1' ? 13 : 12" class="empty-row">Nema rezultata</td></tr>
 							</template>
 						</tbody>
 					</table>
@@ -2102,11 +2136,11 @@
 										</a>
 									</td>
 									<td>
-										<div class="finance-file-source" x-show="financeFile.serviceId">
-											<span class="badge badge-primary">Račun usluga</span>
-											<span class="muted fs-sm" x-text="financeFile.serviceName"></span>
+										<div class="finance-file-source">
+											<span class="badge" :class="financeFile.kind === 'service' ? 'badge-primary' : 'badge-info'" x-text="invoiceKindLabel(financeFile.kind)"></span>
+											<span class="muted fs-sm" x-show="financeFile.guideName" x-text="financeFile.guideName"></span>
+											<span class="muted fs-sm" x-show="financeFile.serviceName" x-text="financeFile.serviceName"></span>
 										</div>
-										<span class="badge badge-info" x-show="financeFile.kind === 'other'">Ostali računi</span>
 									</td>
 									<td>
 										<span class="finance-file-note" x-show="financeFile.note" x-text="financeFile.note"></span>
@@ -2235,11 +2269,11 @@
 			<template x-if="invoiceModal">
 				<form class="modal modal-wide" @submit.prevent="saveInvoices()">
 					<div class="modal-header">
-						<h3 x-text="invoiceModal.service ? 'Račun usluga' : 'Ostali računi'"></h3>
+						<h3 x-text="invoiceKindLabel(invoiceModal.kind)"></h3>
 						<button type="button" class="modal-close" @click="invoiceModal = null"><i class="fa-solid fa-xmark"></i></button>
 					</div>
 					<div class="modal-body">
-						<div class="muted" style="margin-bottom: 14px;" x-text="'Ponuda ' + invoiceModal.offer.ref + ' · ' + (invoiceModal.service ? invoiceModal.service.name : 'ostali računi ponude')"></div>
+						<div class="muted" style="margin-bottom: 14px;" x-text="'Ponuda ' + invoiceModal.offer.ref + ' · ' + (invoiceModal.service ? invoiceModal.service.name : invoiceKindLabel(invoiceModal.kind).toLowerCase() + ' ponude')"></div>
 						<label class="upload-dropzone" :class="{ 'is-dragging': invoiceModal.isDragging }"
 							@dragover.prevent="invoiceModal.isDragging = true" @dragleave="invoiceModal.isDragging = false"
 							@drop.prevent="invoiceModal.isDragging = false; addInvoiceFiles($event.dataTransfer.files)">
@@ -2258,6 +2292,13 @@
 										<span x-text="uploadFile.name"></span>
 									</span>
 									<button type="button" class="btn btn-xs btn-light-danger" title="Makni" @click="removeInvoiceFile(uploadFile.id)"><i class="fa-solid fa-xmark"></i></button>
+									<select class="form-select" x-show="invoiceModal.kind === 'guide'" :required="invoiceModal.kind === 'guide'"
+										:aria-label="'Vodič za ' + uploadFile.name" x-model="uploadFile.guideId">
+										<option value="" x-text="invoiceGuideOptions.length ? 'Odaberi vodiča…' : (invoiceModal.service ? 'Nema vodiča na ovoj usluzi' : 'Nema vodiča na timelineu ponude')"></option>
+										<template x-for="guide in invoiceGuideOptions" :key="guide.id">
+											<option :value="guide.id" :selected="guide.id === uploadFile.guideId" x-text="guide.name"></option>
+										</template>
+									</select>
 									<input class="form-input" type="text" maxlength="500" placeholder="Napomena (npr. akontacija, račun br. 2026-114…)"
 										:aria-label="'Napomena za ' + uploadFile.name" x-model="uploadFile.note">
 								</div>
@@ -2329,6 +2370,13 @@
 		};
 
 		const DEFAULT_SERVICE_STATUS = 'pending';
+
+		/** invoices.type. "Računi vodiča" hang on the offer in v1 and on a usluga in v2 (index.html?v=2). */
+		const INVOICE_KIND_LABELS = {
+			'service': 'Račun usluga',
+			'guide': 'Računi vodiča',
+			'other': 'Ostali računi',
+		};
 
 		/** A group sets only these on its timeline rows; "Najavljeno" on the raster comes from the sent partner announcement. */
 		const TIMELINE_ROW_STATUSES = {
@@ -2587,6 +2635,7 @@
 				view: readStoredView(),
 				selectedOfferId: (offers.find(offer => offer.ref === FEATURED_OFFER_REF) || offers[0]).id,
 				search: '',
+				rasterVersion: new URLSearchParams(location.search).get('v') === '2' ? 'v2' : 'v1',
 				statusFilter: '',
 				toast: null,
 				toastTimer: null,
@@ -3466,12 +3515,45 @@
 
 				/** Each PDF is its own Financije row; a usluga's invoices are the rows uploaded from its "Račun usluga" cell. */
 				serviceInvoicesOf(offer, service) {
-					return this.financeFilesOf(offer).filter(financeFile => financeFile.serviceId === service.id);
+					return this.financeFilesOf(offer).filter(financeFile => financeFile.serviceId === service.id && financeFile.kind !== 'guide');
 				},
 
-				/** With a usluga the PDFs are its "Račun usluga"; without one they are the offer's "Ostali računi". */
-				openInvoiceModal(offer, service = null) {
-					this.invoiceModal = { offer, service, files: [], isDragging: false };
+				/** v1: the offer's "Računi vodiča" (no usluga); v2: those of one usluga. */
+				guideInvoicesOf(offer, service = null) {
+					return this.financeFilesOf(offer).filter(financeFile => financeFile.kind === 'guide' && (financeFile.serviceId ?? null) === (service?.id ?? null));
+				},
+
+				/** With a usluga the PDFs are its "Račun usluga" (or, in v2, its "Računi vodiča"); without one the offer's "Ostali računi" or v1 "Računi vodiča". */
+				openInvoiceModal(offer, service = null, kind = null) {
+					const invoiceKind = kind ?? (service ? 'service' : 'other');
+					const serviceGuides = invoiceKind === 'guide' && service ? this.rasterGuidesOf(offer, service.id) : [];
+
+					this.invoiceModal = {
+						offer,
+						service,
+						kind: invoiceKind,
+						defaultGuideId: serviceGuides.length === 1 ? serviceGuides[0].id : '',
+						files: [],
+						isDragging: false,
+					};
+				},
+
+				/** The vodič picker offers the guides on the usluga (v2) or on the offer's timelines (v1). */
+				get invoiceGuideOptions() {
+					if (!this.invoiceModal) {
+						return [];
+					}
+
+					const { offer, service } = this.invoiceModal;
+					const guides = service
+						? this.rasterGuidesOf(offer, service.id)
+						: this.guidesByIds([...new Set(this.timelineItemsOf(offer).flatMap(row => row.guideIds || []))]);
+
+					return [...guides].sort((first, second) => first.name.localeCompare(second.name, 'hr'));
+				},
+
+				invoiceKindLabel(kind) {
+					return INVOICE_KIND_LABELS[kind] || INVOICE_KIND_LABELS.other;
 				},
 
 				/** Reads the picked PDFs right away so the modal can count them and take a note for each before saving. */
@@ -3485,7 +3567,7 @@
 					const readFiles = await Promise.all(pdfFiles.map(file => new Promise(resolve => {
 						const reader = new FileReader();
 
-						reader.onload = () => resolve({ id: generateId('finance-file'), name: file.name, size: file.size, dataUrl: reader.result, note: '' });
+						reader.onload = () => resolve({ id: generateId('finance-file'), name: file.name, size: file.size, dataUrl: reader.result, note: '', guideId: this.invoiceModal?.defaultGuideId || '' });
 						reader.readAsDataURL(file);
 					})));
 
@@ -3507,15 +3589,17 @@
 				 * usluga is deleted. The prototype keeps each PDF as a data URL in localStorage, so very large files may not survive a reload.
 				 */
 				saveInvoices() {
-					const { offer, service, files } = this.invoiceModal;
+					const { offer, service, kind, files } = this.invoiceModal;
 					const uploadedAt = new Date().toISOString();
 					const uploadedFiles = files.map(uploadFile => ({
 						...uploadFile,
 						note: uploadFile.note.trim(),
 						uploadedAt,
-						kind: service ? 'service' : 'other',
+						kind,
 						serviceId: service?.id ?? null,
 						serviceName: service?.name ?? null,
+						guideId: kind === 'guide' ? uploadFile.guideId : null,
+						guideName: kind === 'guide' ? this.guidesByIds([uploadFile.guideId])[0]?.name ?? null : null,
 					}));
 
 					this.financeFilesByOffer = { ...this.financeFilesByOffer, [offer.id]: [...uploadedFiles, ...this.financeFilesOf(offer)] };
