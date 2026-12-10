@@ -1100,10 +1100,7 @@
 			color: var(--text);
 			font-size: 12px;
 			text-align: left;
-			cursor: pointer;
 		}
-
-		.group-chip:hover { border-color: var(--primary); }
 
 		.group-chip i { color: var(--primary); }
 
@@ -1734,11 +1731,11 @@
 									<td>
 										<div class="group-list">
 											<template x-for="group in groupsOf(offer)" :key="group.id">
-												<button type="button" class="group-chip" :title="driverContactsOf(group)" @click="openGroupModal(offer, group)">
+												<div class="group-chip" :title="driverContactsOf(group)">
 													<span class="fw-semibold"><i class="fa-solid fa-people-group"></i> <span x-text="group.name"></span></span>
 													<span class="muted fs-sm" x-show="group.drivers.length" x-text="driverNamesOf(group)"></span>
 													<span class="no-driver fs-sm" x-show="group.drivers.length === 0"><i class="fa-solid fa-triangle-exclamation"></i> Bez vozača</span>
-												</button>
+												</div>
 											</template>
 											<span class="muted fs-sm" x-show="groupsOf(offer).length === 0" title="Grupe se dodaju na timelineu">—</span>
 										</div>
