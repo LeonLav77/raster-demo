@@ -1678,16 +1678,14 @@
 						<thead>
 							<tr>
 								<th>ID</th>
-								<th>Hotel</th>
+								<th>Hoteli</th>
 								<th>Prijava</th>
 								<th>Odjava</th>
-								<th>Klijent</th>
+								<th>Partner</th>
 								<th>KAM</th>
-								<th>Uk. Pax</th>
+								<th>Uk. PAX</th>
 								<th>Status</th>
 								<th>Grupe</th>
-								<th>Vodiči</th>
-								<th>Ostali računi</th>
 								<th class="usluge-head" style="padding: 0;">
 									<table class="usluge">
 										<tr>
@@ -1701,6 +1699,7 @@
 										</tr>
 									</table>
 								</th>
+								<th>Ostali računi</th>
 								<th>Spremno za<br>zatvaranje</th>
 							</tr>
 						</thead>
@@ -1743,19 +1742,6 @@
 											</template>
 											<span class="muted fs-sm" x-show="groupsOf(offer).length === 0" title="Grupe se dodaju na timelineu">—</span>
 										</div>
-									</td>
-									<td style="min-width: 140px;" title="Svi vodiči ponude — s usluga i aktivnosti, svih grupa">
-										<div class="calculated-value">
-											<template x-for="guide in offerGuidesOf(offer)" :key="guide.id">
-												<div class="guide-name" x-text="guide.name"></div>
-											</template>
-											<span class="muted fs-sm" x-show="offerGuidesOf(offer).length === 0">—</span>
-										</div>
-									</td>
-									<td>
-										<button type="button" class="btn btn-xs btn-dashed nowrap" title="Učitaj ostale račune (PDF)" @click="openInvoiceModal(offer)">
-											<i class="fa-solid fa-upload"></i> PDF
-										</button>
 									</td>
 									<td class="usluge-cell">
 										<table class="usluge">
@@ -1828,13 +1814,18 @@
 											</template>
 										</table>
 									</td>
+									<td>
+										<button type="button" class="btn btn-xs btn-dashed nowrap" title="Učitaj ostale račune (PDF)" @click="openInvoiceModal(offer)">
+											<i class="fa-solid fa-upload"></i> PDF
+										</button>
+									</td>
 									<td style="text-align: center;">
 										<span class="check" @click="comingSoon('Spremno za zatvaranje')"></span>
 									</td>
 								</tr>
 							</template>
 							<template x-if="filteredOffers.length === 0">
-								<tr><td colspan="13" class="empty-row">Nema rezultata</td></tr>
+								<tr><td colspan="12" class="empty-row">Nema rezultata</td></tr>
 							</template>
 						</tbody>
 					</table>
@@ -3247,13 +3238,6 @@
 					return (guideIds || [])
 						.map(guideId => this.tourGuides.find(guide => guide.id === guideId))
 						.filter(Boolean);
-				},
-
-				/** Every distinct guide on the offer's timelines, from usluge and aktivnosti of all groups. */
-				offerGuidesOf(offer) {
-					const guideIds = this.timelineItemsOf(offer).flatMap(row => row.guideIds || []);
-
-					return this.guidesByIds([...new Set(guideIds)]);
 				},
 
 				/** Guides are assigned per timeline row (so per group); the raster shows every distinct one across the usluga's rows. */
