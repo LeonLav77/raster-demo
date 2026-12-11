@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="hr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Voucher</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+	<style>
+		* { box-sizing: border-box; }
+
+		body {
+			margin: 0;
+			background: #e7e9ef;
+			color: #2c2f4a;
+			font-family: Inter, system-ui, sans-serif;
+			font-size: 12px;
+			line-height: 1.6;
+		}
+
+		.toolbar {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px;
+			padding: 10px 16px;
+			background: #1e1e2d;
+			color: #fff;
+			font-size: 13px;
+		}
+
+		.toolbar .spacer { flex: 1; }
+
+		.toolbar button {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 7px 12px;
+			border: 0;
+			border-radius: 6px;
+			background: #1b84ff;
+			color: #fff;
+			font: inherit;
+			font-weight: 600;
+			cursor: pointer;
+		}
+
+		.toolbar button.is-light { background: rgba(255, 255, 255, 0.12); }
+
+		.paper {
+			position: relative;
+			width: 210mm;
+			min-height: 297mm;
+			max-width: calc(100% - 32px);
+			margin: 20px auto;
+			padding: 14mm 14mm 30mm;
+			background: #fff;
+			box-shadow: 0 8px 30px rgba(20, 22, 60, 0.14);
+		}
+
+		/* Mirrors resources/views/proforma-invoice/vouchers/partials/service-voucher-page.blade.php + public/css/service-voucher.css */
+		.company-head {
+			display: flex;
+			justify-content: space-between;
+			gap: 20px;
+			margin-bottom: 26px;
+			font-size: 10px;
+			line-height: 1.5;
+		}
+
+		.company-logo {
+			color: #262a6b;
+			font-size: 20px;
+			font-weight: 700;
+			letter-spacing: 0.04em;
+		}
+
+		.company-info { text-align: right; color: #555; }
+
+		.voucher-title {
+			margin-bottom: 4px;
+			color: #4a5a8a;
+			font-size: 22px;
+			font-style: italic;
+			font-weight: bold;
+		}
+
+		.voucher-group {
+			margin-left: 8px;
+			color: #7a7f99;
+			font-size: 13px;
+			font-style: normal;
+			font-weight: 600;
+		}
+
+		.voucher-divider {
+			margin: 0 0 30px;
+			border: none;
+			border-top: 3px solid #c8a848;
+		}
+
+		.reservation-table {
+			width: 100%;
+			margin-bottom: 24px;
+			border: 1px solid #ddd;
+			border-collapse: collapse;
+		}
+
+		.reservation-table td {
+			width: 50%;
+			padding: 16px 20px;
+			vertical-align: top;
+		}
+
+		.reservation-table strong { font-size: 13px; }
+
+		.voucher-exchange-text,
+		.voucher-legal-text {
+			margin: 0 0 24px;
+			color: #555;
+			font-size: 11px;
+		}
+
+		.service-name {
+			margin-bottom: 8px;
+			color: #4a5a8a;
+			font-size: 18px;
+			font-weight: bold;
+		}
+
+		.service-details { margin-bottom: 20px; }
+
+		.services-table {
+			width: 100%;
+			margin-bottom: 24px;
+			border-collapse: collapse;
+		}
+
+		.services-table thead tr { background: #d8d8e4; }
+
+		.services-table th {
+			padding: 8px 10px;
+			font-size: 11px;
+			font-weight: 600;
+			text-align: left;
+		}
+
+		.services-table td { padding: 10px; vertical-align: top; }
+		.services-table tbody tr { border-bottom: 1px solid #ddd; }
+		.services-table .text-right { padding-right: 14px; text-align: right; }
+
+		.service-subtext {
+			display: block;
+			margin-top: 4px;
+			padding-left: 12px;
+			color: #555;
+		}
+
+		.generated-on { margin: 4px 0 0; color: #aaa; font-size: 10px; text-align: right; }
+
+		.voucher-footer {
+			position: absolute;
+			right: 14mm;
+			bottom: 10mm;
+			left: 14mm;
+			padding-top: 10px;
+			border-top: 1px solid #ccc;
+			color: #666;
+			font-size: 8px;
+			line-height: 1.5;
+		}
+
+		.empty { padding: 40px; color: #7a7f99; text-align: center; }
+
+		@media print {
+			body { background: #fff; }
+			.toolbar { display: none; }
+			.paper { width: auto; max-width: none; min-height: 0; margin: 0; box-shadow: none; }
+			* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+		}
+	</style>
+</head>
+<body>
+	<div class="toolbar">
+		<i class="fa-solid fa-ticket"></i>
+		<span id="toolbar-title">Voucher</span>
+		<span class="spacer"></span>
+		<button type="button" class="is-light" onclick="window.close()"><i class="fa-solid fa-xmark"></i> Zatvori</button>
+		<button type="button" onclick="window.print()"><i class="fa-solid fa-download"></i> Spremi kao PDF</button>
+	</div>
+
+	<main class="paper" id="paper"></main>
+
+	<script src="data.js"></script>
+	<script>
+		const ADDED_SERVICES_KEY = 'raster-prototype-added-services';
+		const GROUPS_KEY = 'raster-prototype-groups';
+		const TIMELINE_ITEMS_KEY = 'raster-prototype-timeline-items';
+
+		function readStoredJson(key) {
+			try {
+				return JSON.parse(localStorage.getItem(key)) || {};
+			} catch (error) {
+				return {};
+			}
+		}
+
+		function element(tagName, className, text) {
+			const node = document.createElement(tagName);
+
+			if (className) {
+				node.className = className;
+			}
+
+			if (text !== undefined && text !== null) {
+				node.textContent = text;
+			}
+
+			return node;
+		}
+
+		function fullDate(value) {
+			const [year, month, day] = value.split('-');
+
+			return day + '.' + month + '.' + year + '.';
+		}
+
+		function formattedNow() {
+			const now = new Date();
+			const pad = number => String(number).padStart(2, '0');
+
+			return pad(now.getDate()) + '.' + pad(now.getMonth() + 1) + '.' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+		}
+
+		/** Itinerary items by id, including services added after the data export ("Dodaj uslugu"). */
+		function itineraryItemsOf(offer) {
+			const items = offer.days.flatMap(day => day.items);
+			const addedItems = readStoredJson(ADDED_SERVICES_KEY)[offer.id] || [];
+
+			return new Map([...items, ...addedItems].map(item => [item.id, item]));
+		}
+
+		function guidesOf(row) {
+			return (row.guideIds || [])
+				.map(guideId => window.TOUR_GUIDES.find(guide => guide.id === guideId))
+				.filter(Boolean);
+		}
+
+		function lines(parent, entries) {
+			entries.forEach((entry, index) => {
+				if (index > 0) {
+					parent.appendChild(element('br'));
+				}
+
+				parent.append(entry);
+			});
+		}
+
+		function labelled(label, value) {
+			const fragment = document.createDocumentFragment();
+
+			fragment.append(element('strong', null, label + ':'), ' ' + value);
+
+			return fragment;
+		}
+
+		function renderCompanyHead() {
+			const head = element('div', 'company-head');
+			const info = element('div', 'company-info');
+
+			lines(info, [
+				element('strong', null, 'Travel TILAGO d.o.o.'),
+				'Web: www.travel-tilago.hr',
+				'E-mail: operations@travel-tilago.hr',
+				'Tel: +385 91 6189 394',
+			]);
+			head.append(element('div', 'company-logo', 'TILAGO TRAVEL'), info);
+
+			return head;
+		}
+
+		/** Voucher br. + reservation box; the vodič(i) of this row are the "Vodič za doček". */
+		function renderReservation(offer, group, row) {
+			const title = element('div', 'voucher-title', 'Voucher br. ' + offer.ref);
+			const table = element('table', 'reservation-table');
+			const tableRow = table.insertRow();
+			const left = tableRow.insertCell();
+			const right = tableRow.insertCell();
+			const leftLines = [labelled('Rezervacija', 'Broj: ' + offer.ref)];
+
+			title.appendChild(element('span', 'voucher-group', group.name));
+
+			const guides = guidesOf(row);
+
+			if (guides.length) {
+				leftLines.push(element('strong', null, 'Vodič za doček:'));
+				guides.forEach(guide => leftLines.push(guide.name + (guide.phone ? ' · ' + guide.phone : '')));
+			}
+			leftLines.push(labelled('Telefon ureda', '+385 91 6189 394'));
+			lines(left, leftLines);
+			lines(right, [element('strong', null, 'Nositelj rezervacije'), offer.client.name, offer.client.country || '']);
+
+			return [title, element('hr', 'voucher-divider'), table];
+		}
+
+		function renderServiceTable(row, item, pax) {
+			const table = element('table', 'services-table');
+			const headRow = table.createTHead().insertRow();
+			const bodyRow = table.createTBody().insertRow();
+			const serviceCell = bodyRow.insertCell();
+
+			['Usluga', 'Termin', 'Količina'].forEach((label, index) => {
+				const header = element('th', index === 2 ? 'text-right' : null, label);
+
+				headRow.appendChild(header);
+			});
+
+			serviceCell.append(item?.name || row.name);
+
+			if (row.voucherNote) {
+				serviceCell.appendChild(element('span', 'service-subtext', '↳ ' + row.voucherNote));
+			}
+
+			bodyRow.insertCell().textContent = fullDate(row.date) + (row.startsAt ? '  ' + row.startsAt.replace(':', '.') + 'h' : '');
+			bodyRow.insertCell().textContent = pax ?? '—';
+			bodyRow.cells[2].className = 'text-right';
+
+			return table;
+		}
+
+		/** One voucher per group per usluga: date, time and quantity (pax) come from the group's timeline row; the napomena vaučer is the line under the usluga. */
+		function renderVoucher() {
+			const parameters = new URLSearchParams(location.search);
+			const offer = window.OFFERS.find(existing => existing.id === parameters.get('offer'));
+			const group = (readStoredJson(GROUPS_KEY)[offer?.id] || []).find(existing => existing.id === parameters.get('group'));
+			const row = (readStoredJson(TIMELINE_ITEMS_KEY)[offer?.id] || []).find(existing => existing.id === parameters.get('row'));
+			const paper = document.getElementById('paper');
+
+			if (!offer || !group || !row) {
+				paper.appendChild(element('div', 'empty', 'Stavka nije pronađena — otvori vaučer iz timelinea grupe.'));
+
+				return;
+			}
+
+			const item = itineraryItemsOf(offer).get(row.offerDayItemId);
+			const details = element('div', 'service-details');
+			const footer = element('footer', 'voucher-footer');
+
+			document.title = 'Voucher ' + offer.ref + ' ' + group.name + ' ' + row.name;
+			document.getElementById('toolbar-title').textContent = 'Voucher · ' + offer.ref + ' · ' + group.name + ' · ' + row.name;
+
+			lines(details, [labelled('Adresa za prijavu', item?.city || row.meetingPoint || '—')]);
+
+			paper.append(renderCompanyHead(), ...renderReservation(offer, group, row));
+			paper.appendChild(element('p', 'voucher-exchange-text', 'Molimo vas da u zamjenu za ovaj Voucher osigurate sljedeće usluge.'));
+			paper.append(element('div', 'service-name', item?.name || row.name), details, renderServiceTable(row, item, row.pax));
+
+			paper.appendChild(element('p', 'voucher-legal-text', 'Ova je potvrda izdana elektroničkim putem i smatra se vjerodostojnim dokumentom i bez ovjere agencije.'));
+			paper.appendChild(element('p', 'generated-on', 'Generirano: ' + formattedNow()));
+			lines(footer, ['Travel TILAGO d.o.o. · operations@travel-tilago.hr · +385 91 6189 394', 'KAM: ' + (offer.kam || '—')]);
+			paper.appendChild(footer);
+		}
+
+		renderVoucher();
+	</script>
+</body>
+</html>

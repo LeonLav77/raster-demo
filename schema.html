@@ -258,7 +258,6 @@
 		<div class="app-logo"><i class="fa-solid fa-route"></i> Tilago CMS</div>
 		<nav class="app-nav">
 			<a href="index.html">Prototip</a>
-			<a href="index.html?v=2">Prototip v2</a>
 			<a href="schema.html" class="active">DB shema</a>
 		</nav>
 	</header>
@@ -308,7 +307,7 @@
 			</div>
 			<div class="note-card">
 				<h3>Po grupi: pax, vodiči, vozač, status</h3>
-				<p>Vozači postoje samo na grupi (<code>offer_group_drivers</code>, jedan bus može imati više vozača), ne na stavkama timelinea. Ime i telefon nisu obavezni i nisu preduvjet za najavu ni voucher. <code>pax</code>, <code>status</code> i vodiči (pivot <code>timeline_item_tour_guide</code>) ne sinkroniziraju se kroz "Sve grupe". Raster uz ponudu prikazuje sve jedinstvene vodiče svih stavki (usluge i aktivnosti), a uz svaku uslugu jedinstvene vodiče stavki vezanih uz tu uslugu; ako nijedan nije dodijeljen, prikazuje "Potreban vodič" — to je zadano stanje usluge bez vodiča, ne posebno polje.</p>
+				<p>Vozači postoje samo na grupi (<code>offer_group_drivers</code>, jedan bus može imati više vozača), ne na stavkama timelinea. Ime i telefon nisu obavezni i nisu preduvjet za najavu ni voucher. <code>pax</code>, <code>status</code> i vodiči (pivot <code>timeline_item_tour_guide</code>, s nabavnom cijenom vodiča <code>in_price</code> — jedan unos po dodijeljenom vodiču) ne sinkroniziraju se kroz "Sve grupe"; <code>timeline_note</code> (timeline PDF) i <code>voucher_note</code> (vaučer) se sinkroniziraju kao meeting point. Raster uz ponudu prikazuje sve jedinstvene vodiče svih stavki (usluge i aktivnosti), a uz svaku uslugu jedinstvene vodiče stavki vezanih uz tu uslugu; ako nijedan nije dodijeljen, prikazuje "Potreban vodič" — to je zadano stanje usluge bez vodiča, ne posebno polje.</p>
 			</div>
 			<div class="note-card">
 				<h3>Status po busu</h3>
@@ -324,15 +323,27 @@
 			</div>
 			<div class="note-card">
 				<h3>Financije: <code>invoices</code></h3>
-				<p>Nova tablica <code>invoices</code> je temelj budućeg dijela CMS-a za računovodstvo: jedan red = jedan PDF računa. Sama datoteka ide preko <code>MediaStorage</code> na model <code>Invoice</code> (jedna datoteka po redu), a status, napomena i tko je što napravio su pravi stupci, pa se po njima može filtrirati i raditi izvještaje. "Račun usluga" (po usluzi) ima <code>type = service</code> i <code>service_booking_id</code>, a "Ostali računi" (po ponudi) <code>type = other</code> bez <code>service_booking_id</code>. "Računi vodiča" (<code>type = guide</code>) su kao ostali računi, ali uz vodiča (<code>tour_guide_id</code>, obavezno; picker, napomena, PDF). Dvije verzije za testiranje: <strong>v1</strong> po ponudi (stupac uz Ostale račune, bez <code>service_booking_id</code>, picker nudi vodiče s timelinea ponude), <strong>v2</strong> po usluzi (stupac u redu usluge, s <code>service_booking_id</code>, picker nudi vodiče te usluge). Tab "Financije" je popis <code>invoices</code> po ponudi. Status <strong>Novo</strong> → <strong>Završeno</strong> (gumb) puni <code>completed_at</code> i <code>completed_by_user_id</code>. Brisanje računa je soft delete; brisanje ponude ili reda u <code>service_bookings</code> briše i njihove račune (CASCADE), a brisanje korisnika ostavlja račun s praznim <code>uploaded_by_user_id</code> / <code>completed_by_user_id</code> (SET NULL).</p>
+				<p>Nova tablica <code>invoices</code> je temelj budućeg dijela CMS-a za računovodstvo: jedan red = jedan PDF računa. Sama datoteka ide preko <code>MediaStorage</code> na model <code>Invoice</code> (jedna datoteka po redu), a status, napomena i tko je što napravio su pravi stupci, pa se po njima može filtrirati i raditi izvještaje. "Račun usluga" (po usluzi) ima <code>type = service</code> i <code>service_booking_id</code>, a "Ostali računi" (po ponudi) <code>type = other</code> bez <code>service_booking_id</code>. "Računi vodiča" (<code>type = guide</code>) su kao ostali računi, ali uz vodiča (<code>tour_guide_id</code>, obavezno; picker, napomena, PDF). Po ponudi su, bez <code>service_booking_id</code>; picker nudi vodiče s timelinea ponude. Tab "Financije" je popis <code>invoices</code> po ponudi. Status <strong>Novo</strong> → <strong>Završeno</strong> (gumb) puni <code>completed_at</code> i <code>completed_by_user_id</code>. Brisanje računa je soft delete; brisanje ponude ili reda u <code>service_bookings</code> briše i njihove račune (CASCADE), a brisanje korisnika ostavlja račun s praznim <code>uploaded_by_user_id</code> / <code>completed_by_user_id</code> (SET NULL).</p>
 			</div>
 			<div class="note-card">
 				<h3>Napomene za najavu</h3>
 				<p><code>offer_groups.notes</code> je rich text po grupi (rooming lista, prehrana, smještaj vodiča, ostali izleti…). Ne sinkronizira se kroz "Sve grupe" i ide u najavu vodiču, ne na timeline PDF. <code>offer_groups.day_notes</code> (kratki opis po datumu) ide na timeline PDF.</p>
 			</div>
 			<div class="note-card">
+				<h3>Vozači i predstavnik grupe</h3>
+				<p><code>offer_group_drivers.role</code>: u prozoru grupe (busa) svaka osoba je vozač ili predstavnik grupe (dosadašnji "interni vodič"). Timeline PDF i najava partneru ih prikazuju odvojeno; "Bez vozača" znači da nema nijedne osobe s ulogom vozač.</p>
+			</div>
+			<div class="note-card">
+				<h3>Jezici</h3>
+				<p><strong>Timeline</strong>: jedan po grupi, samo na jeziku klijenta (<code>offers.pdf_language</code>, postoji). <strong>Najava partneru</strong>: novo polje <code>services.announcement_language</code> (varchar(2), enum <code>Language</code>, zadano <code>hr</code>) na usluzi, može se mijenjati; prati lokaciju partnera (Gardaland → it, Split → hr), ne nacionalnost grupe. Vodiči na timeline PDF-u: samo ime, prezime i telefon, bez jezika.</p>
+			</div>
+			<div class="note-card">
+				<h3>Vaučeri usluga i dodaci</h3>
+				<p>Vaučer usluge je po grupi i usluzi (stavka timelinea), generira se za pregled iz predloška, ne čuva se unaprijed. Datum, vrijeme i količina (pax) dolaze sa stavke timelinea; tekst ispod usluge je <code>timeline_items.voucher_note</code>. Stara polja na stavci ponude, <code>voucherSubtext</code> i <code>serviceHour</code> ("sat usluge"), uklanjaju se; iznimne zahtjeve za satnicom šalje se e-poštom. Neki dobavljači (Plitvice, Sečoveljske soline…) imaju svoj vaučer: PDF-ovi se učitavaju na stavku timelinea kroz <code>MediaStorage</code>, kolekcija <code>voucher_add_ons</code> na <code>TimelineItem</code>, i idu vodičima uz vaučere grupe.</p>
+			</div>
+			<div class="note-card">
 				<h3>Najave</h3>
-				<p><strong>Najava vodiču</strong> (po grupi, <code>offer_groups.announced_at</code>): timeline PDF + <code>offer_groups.notes</code> + vaučeri svih usluga grupe u privitku. <strong>Najava partneru</strong> (<code>service_bookings.partner_announced_at</code>): tekstualni sažetak usluge iz timelinea uz molbu za pisanu potvrdu, bez vaučera. Šalje se s Rastera usluga, jednom po usluzi za sve grupe. Je li usluga najavljena vidi se po <code>partner_announced_at</code>, bez posebnog statusa. Sadržaj po grupi: dan i vrijeme, broj gostiju (+ vodič + vozač), vodič, vozač; uz to slobodni tekst. Slobodni tekst se sprema u <code>service_bookings.partner_announcement_text</code>.</p>
+				<p>Na timelineu grupe: <strong>Timeline PDF</strong> (pregled), <strong>Preuzmi vaučere</strong> (ZIP, vaučer po usluzi grupe), <strong>Pošalji klijentu</strong> (timeline PDF klijentu ponude, <code>offer_groups.vouchers_sent_to_client_at</code>) i <strong>Pošalji vodičima</strong> = najava vodiču (po grupi, <code>offer_groups.vouchers_sent_to_tour_guides_at</code>): timeline PDF + <code>offer_groups.notes</code> + vaučeri svih usluga grupe u privitku, svim vodičima s timelinea grupe. <strong>Najava partneru</strong> (<code>service_bookings.partner_announced_at</code>): tekstualni sažetak usluge iz timelinea uz molbu za pisanu potvrdu, bez vaučera. Šalje se s Rastera usluga, jednom po usluzi za sve grupe. Je li usluga najavljena vidi se po <code>partner_announced_at</code>, bez posebnog statusa. Sadržaj po grupi: dan i vrijeme, broj gostiju (+ vodič + vozač), vodič, vozač; uz to slobodni tekst. Slobodni tekst se sprema u <code>service_bookings.partner_announcement_text</code>.</p>
 			</div>
 		</div>
 	</main>
@@ -355,6 +366,7 @@
 					{ name: 'client_id', type: 'char(36)', key: 'FK', nullable: true, references: 'clients' },
 					{ name: 'kam_user_id', type: 'char(36)', key: 'FK', nullable: true, references: 'users' },
 					{ name: 'primary_hotel_id', type: 'char(36)', key: 'FK', nullable: true, references: 'hotels' },
+					{ name: 'pdf_language', type: 'varchar(2)', note: 'postoji · jezik timeline PDF-a (jezik klijenta)' },
 					{ name: 'created_at', type: 'timestamp', nullable: true },
 					{ name: 'updated_at', type: 'timestamp', nullable: true },
 				], more: 37,
@@ -365,9 +377,11 @@
 					{ name: 'offer_id', type: 'char(36)', key: 'FK', note: 'ON DELETE CASCADE' },
 					{ name: 'name', type: 'varchar(50)', note: 'npr. "Bus 1"' },
 					{ name: 'is_edited_separately', type: 'tinyint(1)', note: 'default 0 · 1 = izmjene iz "Sve grupe" preskaču ovu grupu' },
+					{ name: 'note', type: 'text', nullable: true, note: 'napomena grupe · iz modala grupe' },
 					{ name: 'notes', type: 'text', nullable: true, note: 'RTE · napomene za najavu vodiču' },
 					{ name: 'day_notes', type: 'json', nullable: true, note: '{datum: kratki opis dana} · ide na timeline PDF' },
-					{ name: 'announced_at', type: 'timestamp', nullable: true, note: 'najava vodiču poslana' },
+					{ name: 'vouchers_sent_to_tour_guides_at', type: 'timestamp', nullable: true, note: 'timeline + vaučeri poslani vodičima grupe' },
+					{ name: 'vouchers_sent_to_client_at', type: 'timestamp', nullable: true, note: 'poslano klijentu' },
 					{ name: 'created_at', type: 'timestamp', nullable: true },
 					{ name: 'updated_at', type: 'timestamp', nullable: true },
 				],
@@ -376,6 +390,7 @@
 				name: 'offer_group_drivers', kind: 'new', x: 900, y: 180, columns: [
 					{ name: 'id', type: 'char(36)', key: 'PK' },
 					{ name: 'offer_group_id', type: 'char(36)', key: 'FK', note: 'ON DELETE CASCADE' },
+					{ name: 'role', type: 'tinyint unsigned', note: 'enum: 1 DRIVER | 2 GROUP_REPRESENTATIVE · default 1' },
 					{ name: 'name', type: 'varchar(100)', nullable: true },
 					{ name: 'phone', type: 'varchar(20)', nullable: true },
 					{ name: 'note', type: 'varchar(255)', nullable: true, note: 'ide na timeline PDF' },
@@ -398,7 +413,8 @@
 					{ name: 'position', type: 'smallint unsigned', note: 'redoslijed unutar dana' },
 					{ name: 'pax', type: 'smallint unsigned', nullable: true },
 					{ name: 'meeting_point', type: 'varchar(255)', nullable: true },
-					{ name: 'note', type: 'text', nullable: true },
+					{ name: 'timeline_note', type: 'text', nullable: true, note: 'ide na timeline PDF' },
+					{ name: 'voucher_note', type: 'text', nullable: true, note: 'ide na vaučer ispod usluge · zamjenjuje voucher subtext' },
 					{ name: 'status', type: 'varchar(20)', note: 'enum: pending | reserved | cancelled · default pending · po busu' },
 					{ name: 'created_at', type: 'timestamp', nullable: true },
 					{ name: 'updated_at', type: 'timestamp', nullable: true },
@@ -416,6 +432,7 @@
 				name: 'timeline_item_tour_guide', kind: 'new', x: 2190, y: 12, width: 250, columns: [
 					{ name: 'timeline_item_id', type: 'char(36)', key: 'PK FK' },
 					{ name: 'tour_guide_id', type: 'char(36)', key: 'PK FK' },
+					{ name: 'in_price', type: 'decimal(10,2)', nullable: true, note: 'Vodič IN · po vodiču' },
 				],
 			},
 			{
@@ -452,7 +469,7 @@
 					{ name: 'id', type: 'char(36)', key: 'PK' },
 					{ name: 'offer_id', type: 'char(36)', key: 'FK', note: 'ON DELETE CASCADE · svaki račun pripada ponudi' },
 					{ name: 'service_booking_id', type: 'char(36)', key: 'FK', nullable: true, note: 'ON DELETE CASCADE · račun usluge · null = ostali računi ponude' },
-					{ name: 'type', type: 'varchar(20)', note: 'enum: service | guide | other · service ⇔ service_booking_id postavljen · guide: v1 bez, v2 s service_booking_id' },
+					{ name: 'type', type: 'varchar(20)', note: 'enum: service | guide | other · service ⇔ service_booking_id postavljen · guide: po ponudi, bez service_booking_id' },
 					{ name: 'tour_guide_id', type: 'char(36)', key: 'FK', nullable: true, references: 'tour_guides', note: 'ON DELETE SET NULL · samo za type = guide · vodič iz pickera' },
 					{ name: 'status', type: 'varchar(20)', note: 'enum: new | completed · default new' },
 					{ name: 'note', type: 'varchar(2500)', nullable: true, note: 'napomena iz modala, vidi se u Financijama' },

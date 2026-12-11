@@ -240,7 +240,20 @@
 		const GROUPS_KEY = 'raster-prototype-groups';
 		const TIMELINE_ITEMS_KEY = 'raster-prototype-timeline-items';
 
-		const WEEKDAYS = ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'];
+		/** Static PDF labels per CMS language; the timeline goes out only in the client's language (offers.pdf_language). */
+		const LABELS = {
+			'hr': { weekdays: ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'], date: 'Datum', time: 'Vrijeme', place: 'Mjesto', activity: 'Izlet', pax: 'Pax / Bus', guide: 'Vodič', group: 'Grupa', hotel: 'Hotel', driver: 'Vozač', drivers: 'Vozači', representative: 'Predstavnik grupe', optional: 'Fakultativno', empty: 'Nema planiranih stavki' },
+			'en': { weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], date: 'Date', time: 'Time', place: 'Place', activity: 'Programme', pax: 'Pax / Bus', guide: 'Guide', group: 'Group', hotel: 'Hotel', driver: 'Driver', drivers: 'Drivers', representative: 'Group representative', optional: 'Optional', empty: 'Nothing planned' },
+			'de': { weekdays: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], date: 'Datum', time: 'Uhrzeit', place: 'Ort', activity: 'Programm', pax: 'Pax / Bus', guide: 'Reiseleiter', group: 'Gruppe', hotel: 'Hotel', driver: 'Fahrer', drivers: 'Fahrer', representative: 'Gruppenvertreter', optional: 'Fakultativ', empty: 'Nichts geplant' },
+			'it': { weekdays: ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'], date: 'Data', time: 'Orario', place: 'Luogo', activity: 'Programma', pax: 'Pax / Bus', guide: 'Guida', group: 'Gruppo', hotel: 'Hotel', driver: 'Autista', drivers: 'Autisti', representative: 'Rappresentante del gruppo', optional: 'Facoltativo', empty: 'Niente in programma' },
+			'si': { weekdays: ['Nedelja', 'Ponedeljek', 'Torek', 'Sreda', 'Četrtek', 'Petek', 'Sobota'], date: 'Datum', time: 'Ura', place: 'Kraj', activity: 'Program', pax: 'Pax / Bus', guide: 'Vodnik', group: 'Skupina', hotel: 'Hotel', driver: 'Voznik', drivers: 'Vozniki', representative: 'Predstavnik skupine', optional: 'Fakultativno', empty: 'Nič načrtovanega' },
+			'cz': { weekdays: ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'], date: 'Datum', time: 'Čas', place: 'Místo', activity: 'Program', pax: 'Pax / Bus', guide: 'Průvodce', group: 'Skupina', hotel: 'Hotel', driver: 'Řidič', drivers: 'Řidiči', representative: 'Zástupce skupiny', optional: 'Fakultativní', empty: 'Nic naplánováno' },
+		};
+
+		/** Client country → language, standing in for offers.pdf_language. */
+		const COUNTRY_LANGUAGES = { 'HRV': 'hr', 'AUT': 'de', 'DEU': 'de', 'CHE': 'de', 'ITA': 'it', 'SVN': 'si', 'CZE': 'cz' };
+
+		let labels = LABELS['hr'];
 
 		/** Icon and colour per service type; activities (breakfast, departure…) stay neutral. */
 		const STOP_STYLES = {
@@ -285,7 +298,7 @@
 		function weekdayOf(value) {
 			const [year, month, day] = value.split('-').map(Number);
 
-			return WEEKDAYS[new Date(year, month - 1, day).getDay()];
+			return labels.weekdays[new Date(year, month - 1, day).getDay()];
 		}
 
 		function toDots(time) {
@@ -372,7 +385,10 @@
 			const title = element('div', 'doc-title');
 			const reference = element('div', 'doc-ref');
 			const summary = element('div', 'summary');
-			const drivers = driversOf(group);
+			const staff = driversOf(group);
+			const drivers = staff.filter(person => (person.role || 'driver') === 'driver');
+			const representatives = staff.filter(person => person.role === 'group-representative');
+			const contactOf = person => (person.name || '—') + (person.phone ? ' ' + person.phone : '') + (person.note ? ' (' + person.note + ')' : '');
 			const paxCounts = rows.map(row => row.pax).filter(Number.isFinite);
 			const addSummary = (iconName, label, value, isMissing = false) => {
 				const item = element('span');
@@ -386,15 +402,17 @@
 			reference.append(element('strong', null, shortDate(offer.departure) + ' – ' + fullDate(offer.return)), offer.ref + ' · ' + group.name);
 			head.append(wordmark, title, reference);
 
-			addSummary('fa-bus', 'Grupa', group.name + (paxCounts.length ? ' · ' + Math.max(...paxCounts) + ' pax' : ''));
-			addSummary('fa-hotel', 'Hotel', offer.hotels.map(hotel => hotel.name + ', ' + hotel.city + ' (' + hotel.board + ')').join(' / '));
+			addSummary('fa-bus', labels.group, group.name + (paxCounts.length ? ' · ' + Math.max(...paxCounts) + ' pax' : ''));
+			addSummary('fa-hotel', labels.hotel, offer.hotels.map(hotel => hotel.name + ', ' + hotel.city + ' (' + hotel.board + ')').join(' / '));
 
 			if (drivers.length) {
-				addSummary('fa-id-card', drivers.length > 1 ? 'Vozači' : 'Vozač', drivers
-					.map(driver => (driver.name || 'Vozač') + (driver.phone ? ' ' + driver.phone : '') + (driver.note ? ' (' + driver.note + ')' : ''))
-					.join(', '));
+				addSummary('fa-id-card', drivers.length > 1 ? labels.drivers : labels.driver, drivers.map(contactOf).join(', '));
 			} else {
-				addSummary('fa-id-card', 'Vozač', 'TBA', true);
+				addSummary('fa-id-card', labels.driver, 'TBA', true);
+			}
+
+			if (representatives.length) {
+				addSummary('fa-user-tie', labels.representative, representatives.map(contactOf).join(', '));
 			}
 
 			fragment.append(head, summary);
@@ -409,7 +427,7 @@
 			const itineraryItems = itineraryItemsOf(offer);
 			const lines = tableLinesOf(offer, rows, dayNotes);
 
-			[['col-date', 'Datum'], ['col-time', 'Vrijeme'], ['col-place', 'Mjesto'], ['col-activity', 'Izlet'], ['col-pax', 'Pax / Bus'], ['col-guide', 'Vodič']]
+			[['col-date', labels.date], ['col-time', labels.time], ['col-place', labels.place], ['col-activity', labels.activity], ['col-pax', labels.pax], ['col-guide', labels.guide]]
 				.forEach(([className, label]) => headRow.appendChild(element('th', className, label)));
 			table.appendChild(element('thead')).appendChild(headRow);
 			table.appendChild(body);
@@ -456,7 +474,7 @@
 					name.append(icon(style.icon), element('span', null, row.name));
 
 					if (row.isOptional) {
-						name.appendChild(element('span', 'optional', 'Fakultativno'));
+						name.appendChild(element('span', 'optional', labels.optional));
 					}
 
 					activityCell.appendChild(name);
@@ -468,7 +486,7 @@
 						activityCell.appendChild(note);
 					}
 				} else {
-					activityCell.appendChild(element('span', 'col-place', 'Nema planiranih stavki'));
+					activityCell.appendChild(element('span', 'col-place', labels.empty));
 				}
 
 				tableRow.appendChild(activityCell);
@@ -495,7 +513,7 @@
 						guidesOf(row).forEach(guide => {
 							const guideLine = element('div', 'guide', guide.name);
 
-							guideLine.appendChild(element('span', null, [guide.phone, guide.languages].filter(Boolean).join(' · ')));
+							guideLine.appendChild(element('span', null, guide.phone || ''));
 							guideCell.appendChild(guideLine);
 						});
 					}
@@ -521,6 +539,11 @@
 				return;
 			}
 
+			const language = offer.pdfLanguage || COUNTRY_LANGUAGES[offer.client?.country] || 'en';
+
+			labels = LABELS[language] || LABELS['en'];
+			document.documentElement.lang = language;
+
 			const deletedServiceIds = readStoredJson(DELETED_SERVICES_KEY)[offer.id] || [];
 			const rows = (readStoredJson(TIMELINE_ITEMS_KEY)[offer.id] || [])
 				.filter(row => row.groupId === group.id && !deletedServiceIds.includes(row.offerDayItemId));
@@ -528,7 +551,7 @@
 			const foot = element('footer', 'doc-foot');
 
 			document.title = 'Timeline ' + offer.ref + ' ' + group.name;
-			document.getElementById('toolbar-title').textContent = 'Timeline · ' + offer.ref + ' · ' + group.name;
+			document.getElementById('toolbar-title').textContent = 'Timeline · ' + offer.ref + ' · ' + group.name + ' · ' + language.toUpperCase() + ' (jezik klijenta)';
 
 			foot.append(element('span', null, 'Travel TILAGO d.o.o. · operations@travel-tilago.hr · +385 91 6189 394'), element('span', null, 'KAM: ' + (offer.kam || '—')));
 			paper.append(renderHead(offer, group, rows), renderTable(offer, group, rows, dayNotes), foot);

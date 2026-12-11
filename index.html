@@ -640,7 +640,6 @@
 		.col-status { width: 120px; }
 		.col-najava { width: 128px; }
 		.col-racun { width: 92px; }
-		.col-racun-vodica { width: 104px; }
 		.invoice-cell { display: flex; align-items: center; gap: 4px; }
 		.invoice-add { padding: 3px 6px; }
 
@@ -796,9 +795,9 @@
 
 		.timeline-grid {
 			display: grid;
-			grid-template-columns: 84px 84px 60px minmax(200px, 2fr) 150px 130px minmax(140px, 1fr) 120px 28px;
+			grid-template-columns: 84px 84px 60px minmax(200px, 2fr) 150px 96px 130px minmax(140px, 1fr) minmax(140px, 1fr) 120px 28px;
 			gap: 8px;
-			min-width: 1084px;
+			min-width: 1336px;
 		}
 
 		.timeline-row {
@@ -1019,6 +1018,15 @@
 		}
 
 		.guide-cell:hover { border-color: var(--primary); }
+		.guide-prices { display: flex; flex-direction: column; gap: 3px; }
+		.voucher-preview { border: 1px solid var(--border); cursor: pointer; }
+		.voucher-preview:hover { border-color: var(--primary); color: var(--primary); }
+		.voucher-add-on { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+		.voucher-add-on a { overflow: hidden; color: inherit; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+		.voucher-add-on button { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+		.fill-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+		.btn-fill { margin-top: 3px; padding: 2px 6px; font-size: 10px; white-space: nowrap; }
+		.guide-prices .cell-input { padding: 3px 6px; }
 
 		.guide-name {
 			color: var(--text);
@@ -1088,6 +1096,18 @@
 			gap: 6px;
 		}
 
+		.sent-dot {
+			display: inline-block;
+			width: 8px;
+			height: 8px;
+			margin-left: 2px;
+			border-radius: 50%;
+			background: var(--danger);
+			vertical-align: middle;
+		}
+
+		.sent-dot.is-sent { background: var(--success); }
+
 		.group-chip {
 			display: flex;
 			flex-direction: column;
@@ -1112,12 +1132,12 @@
 
 		.driver-form-row {
 			display: grid;
-			grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 36px;
+			grid-template-columns: 150px minmax(0, 1.4fr) minmax(0, 1fr) 36px;
 			gap: 8px;
 			margin-bottom: 8px;
 		}
 
-		.driver-form-row .driver-note { grid-column: 1 / 3; }
+		.driver-form-row .driver-note { grid-column: 1 / 4; }
 
 		.driver-form-row + .driver-form-row {
 			padding-top: 8px;
@@ -1453,13 +1473,9 @@
 	<header class="app-header">
 		<div class="app-logo"><i class="fa-solid fa-route"></i> Tilago CMS</div>
 		<nav class="app-nav">
-			<a href="index.html" data-version="v1">Prototip</a>
-			<a href="index.html?v=2" data-version="v2">Prototip v2</a>
+			<a href="index.html" class="active">Prototip</a>
 			<a href="schema.html">DB shema</a>
 		</nav>
-		<script>
-			document.querySelector('.app-nav a[data-version="' + (new URLSearchParams(location.search).get('v') === '2' ? 'v2' : 'v1') + '"]').classList.add('active');
-		</script>
 		<button type="button" class="btn btn-light demo-reset" title="Vraća prototip na stanje prije dodavanja novih usluga" onclick="resetToBaseline()">
 			<i class="fa-solid fa-rotate-left"></i> Reset
 		</button>
@@ -1638,8 +1654,6 @@
 									<div class="row"><strong>Naziv:</strong> <span x-text="item.name"></span></div>
 									<div class="row"><strong>Nabavna cijena:</strong> <span x-text="money(item.purchase)"></span></div>
 									<div class="row"><strong>Prodajna cijena:</strong> <span x-text="item.selling != null ? money(item.selling) : '-'"></span></div>
-									<div class="row"><strong>Tekst vaučera:</strong> <span x-text="item.voucherSubtext || '-'"></span></div>
-									<div class="row"><strong>Sat usluge:</strong> <span x-text="item.serviceHour || '-'"></span></div>
 								</div>
 							</template>
 
@@ -1699,12 +1713,11 @@
 											<td class="col-status" title="Izračunata vrijednost, ne sprema se">Status usluge</td>
 											<td class="col-najava">Najava partneru</td>
 											<td class="col-racun">Račun usluga</td>
-											<td class="col-racun-vodica" x-show="rasterVersion === 'v2'">Računi vodiča</td>
 										</tr>
 									</table>
 								</th>
+								<th>Računi vodiča</th>
 								<th>Ostali računi</th>
-								<th x-show="rasterVersion === 'v1'">Računi vodiča</th>
 								<th>Spremno za<br>zatvaranje</th>
 							</tr>
 						</thead>
@@ -1739,10 +1752,10 @@
 									<td>
 										<div class="group-list">
 											<template x-for="group in groupsOf(offer)" :key="group.id">
-												<div class="group-chip" :title="driverContactsOf(group)">
-													<span class="fw-semibold"><i class="fa-solid fa-people-group"></i> <span x-text="group.name"></span></span>
+												<div class="group-chip" :title="driverContactsOf(group) + (group.note ? '\n\nNapomena: ' + group.note : '')">
+													<span class="fw-semibold"><i class="fa-solid fa-people-group"></i> <span x-text="group.name"></span> <span class="sent-dot" :class="{ 'is-sent': group.vouchersSentToTourGuidesAt }" :title="voucherSentStatusOf(group)"></span></span>
 													<span class="muted fs-sm" x-show="group.drivers.length" x-text="driverNamesOf(group)"></span>
-													<span class="no-driver fs-sm" x-show="group.drivers.length === 0"><i class="fa-solid fa-triangle-exclamation"></i> Bez vozača</span>
+													<span class="no-driver fs-sm" x-show="!group.drivers.some(driver => (driver.role || 'driver') === 'driver')"><i class="fa-solid fa-triangle-exclamation"></i> Bez vozača</span>
 												</div>
 											</template>
 											<span class="muted fs-sm" x-show="groupsOf(offer).length === 0" title="Grupe se dodaju na timelineu">—</span>
@@ -1756,7 +1769,6 @@
 														<div class="usluga-name" :title="service.name" x-text="service.name"></div>
 														<div class="muted fs-sm">
 															<span x-text="formatDate(service.date)"></span>
-															<template x-if="service.serviceHour"><span x-text="' · ' + service.serviceHour"></span></template>
 															<template x-if="service.isOptional"><span class="badge badge-warning" style="margin-left: 4px">F</span></template>
 															<template x-if="service.isNew && !service.isDeleted"><span class="badge badge-new" style="margin-left: 4px" title="Dodano u itinerar nakon izrade rastera">Nova usluga</span></template>
 															<template x-if="service.isDeleted"><span class="badge badge-deleted" style="margin-left: 4px" title="Obrisano iz itinerara — ostaje u rasteru radi praćenja">Obrisana usluga</span></template>
@@ -1812,32 +1824,14 @@
 															</button>
 														</div>
 													</td>
-													<td class="col-racun-vodica" x-show="rasterVersion === 'v2'">
-														<div class="invoice-cell">
-															<button type="button" class="btn btn-xs btn-dashed" x-show="guideInvoicesOf(offer, service).length === 0" title="Učitaj PDF računa vodiča za ovu uslugu" @click="openInvoiceModal(offer, service, 'guide')">
-																<i class="fa-solid fa-upload"></i> PDF
-															</button>
-															<button type="button" class="badge badge-success status-toggle nowrap" x-show="guideInvoicesOf(offer, service).length" title="Prikaži u Financijama" @click="openFinance(offer)">
-																<i class="fa-solid fa-check"></i> <span x-text="guideInvoicesOf(offer, service).length + ' PDF'"></span>
-															</button>
-															<button type="button" class="btn btn-xs btn-dashed invoice-add" x-show="guideInvoicesOf(offer, service).length" title="Učitaj još PDF-ova" @click="openInvoiceModal(offer, service, 'guide')">
-																<i class="fa-solid fa-plus"></i>
-															</button>
-														</div>
-													</td>
 												</tr>
 											</template>
 											<template x-if="servicesOf(offer).length === 0">
-												<tr><td :colspan="rasterVersion === 'v2' ? 8 : 7" class="empty-row">Nema usluga u itineraru</td></tr>
+												<tr><td colspan="7" class="empty-row">Nema usluga u itineraru</td></tr>
 											</template>
 										</table>
 									</td>
 									<td>
-										<button type="button" class="btn btn-xs btn-dashed nowrap" title="Učitaj ostale račune (PDF)" @click="openInvoiceModal(offer)">
-											<i class="fa-solid fa-upload"></i> PDF
-										</button>
-									</td>
-									<td x-show="rasterVersion === 'v1'">
 										<div class="invoice-cell">
 											<button type="button" class="btn btn-xs btn-dashed nowrap" x-show="guideInvoicesOf(offer).length === 0" title="Učitaj račune vodiča (PDF)" @click="openInvoiceModal(offer, null, 'guide')">
 												<i class="fa-solid fa-upload"></i> PDF
@@ -1850,13 +1844,18 @@
 											</button>
 										</div>
 									</td>
+									<td>
+										<button type="button" class="btn btn-xs btn-dashed nowrap" title="Učitaj ostale račune (PDF)" @click="openInvoiceModal(offer)">
+											<i class="fa-solid fa-upload"></i> PDF
+										</button>
+									</td>
 									<td style="text-align: center;">
 										<span class="check" @click="comingSoon('Spremno za zatvaranje')"></span>
 									</td>
 								</tr>
 							</template>
 							<template x-if="filteredOffers.length === 0">
-								<tr><td :colspan="rasterVersion === 'v1' ? 13 : 12" class="empty-row">Nema rezultata</td></tr>
+								<tr><td colspan="13" class="empty-row">Nema rezultata</td></tr>
 							</template>
 						</tbody>
 					</table>
@@ -1873,12 +1872,19 @@
 						<span x-text="'Timeline · ' + selectedOffer.ref"></span>
 					</h2>
 					<div class="card-header-actions" x-show="timelineGroup">
-						<button type="button" class="btn btn-light" @click="openTimelinePdf()">
-							<i class="fa-solid fa-file-pdf"></i> Timeline PDF
+						<button type="button" class="btn btn-light" :title="'Timeline PDF na jeziku klijenta: ' + timelineLanguage.toUpperCase()" @click="openTimelinePdf()">
+							<i class="fa-solid fa-file-pdf"></i> Timeline PDF <span class="badge badge-light" x-text="timelineLanguage.toUpperCase()"></span>
 						</button>
-						<button type="button" class="btn btn-primary" @click="comingSoon('Pošalji najavu')">
-							<i class="fa-solid fa-paper-plane"></i>
-							<span x-text="'Pošalji najavu · ' + (timelineGroup?.name || '')"></span>
+						<button type="button" class="btn btn-light" :title="'Vaučeri svih usluga grupe (' + groupVoucherServiceCount + ')'" @click="downloadVouchers()">
+							<i class="fa-solid fa-ticket"></i> Preuzmi vaučere
+						</button>
+						<button type="button" class="btn btn-light-primary" :title="timelineGroup?.vouchersSentToClientAt ? 'Poslano ' + formatSentAt(timelineGroup.vouchersSentToClientAt) + ' · klik za ponovno slanje' : 'Timeline PDF klijentu (' + selectedOffer.client.name + ')'" @click="sendTimelineToClient()">
+							<i class="fa-solid" :class="timelineGroup?.vouchersSentToClientAt ? 'fa-check' : 'fa-envelope'"></i> Pošalji klijentu
+						</button>
+						<button type="button" class="btn btn-primary" :disabled="groupGuides.length === 0"
+							:title="groupGuides.length === 0 ? 'Nema vodiča na timelineu grupe' : (timelineGroup?.vouchersSentToTourGuidesAt ? 'Poslano ' + formatSentAt(timelineGroup.vouchersSentToTourGuidesAt) + ' · ' : '') + 'Timeline + vaučeri + dodaci dobavljača (' + groupVoucherAddOnCount + ') + napomene za najavu: ' + groupGuides.map(guide => guide.name).join(', ')"
+							@click="sendToGuides()">
+							<i class="fa-solid" :class="timelineGroup?.vouchersSentToTourGuidesAt ? 'fa-check' : 'fa-paper-plane'"></i> Pošalji vodičima
 						</button>
 					</div>
 				</div>
@@ -1928,7 +1934,7 @@
 					<template x-if="timelineGroup && !timelineGroup.isEditedSeparately">
 						<div>
 							<i class="fa-solid fa-link"></i>
-							<span><strong x-text="timelineGroup.name"></strong> prati "Sve grupe" — izmjene se rade tamo. Pax, Vodič i Status upisuju se ovdje, po grupi.</span>
+							<span><strong x-text="timelineGroup.name"></strong> prati "Sve grupe" — izmjene se rade tamo. Pax, Vodič, Vodič IN i Status upisuju se ovdje, po grupi.</span>
 							<button type="button" class="btn btn-xs btn-primary" @click="editGroupSeparately(timelineGroup)">
 								<i class="fa-solid fa-pen"></i> Uredi samo za ovu grupu
 							</button>
@@ -1949,8 +1955,10 @@
 						<span>Pax</span>
 						<span>Aktivnost</span>
 						<span>Vodič</span>
+						<span title="Nabavna cijena vodiča za ovu uslugu, po vodiču">Vodič IN</span>
 						<span>Meeting point</span>
-						<span>Napomena</span>
+						<span title="Ide na timeline PDF">Napomena timeline</span>
+						<span title="Ide na vaučer, ispod usluge (dosadašnji voucher subtext)">Napomena vaučer</span>
 						<span>Status</span>
 						<span></span>
 					</div>
@@ -1975,7 +1983,13 @@
 									<div class="timeline-grid timeline-row" :class="{ 'is-deleted-service': isServiceDeleted(row.offerDayItemId) }">
 										<input type="time" class="cell-input" :disabled="!isTimelineEditable" x-model.lazy="row.startsAt" @change="updateTimelineRow(row, 'startsAt')">
 										<input type="time" class="cell-input" :disabled="!isTimelineEditable" x-model.lazy="row.endsAt" @change="updateTimelineRow(row, 'endsAt')">
-										<input type="number" min="0" step="1" class="cell-input" placeholder="—" x-show="timelineGroup" x-model.number="row.pax" @change="persistTimeline()">
+										<div class="fill-cell" x-show="timelineGroup">
+											<input type="number" min="0" step="1" class="cell-input" placeholder="—" aria-label="Pax" x-model.number="row.pax" @change="persistTimeline()">
+											<button type="button" class="btn btn-xs btn-light-primary btn-fill" x-show="paxFillSourceRow?.id === row.id"
+												:title="'Upiši pax ' + row.pax + ' u sve prazne redove grupe (' + paxFillTargetRows.length + ')'" @click="fillPaxFromRow(row)">
+												<i class="fa-solid fa-arrow-down"></i> Povuci
+											</button>
+										</div>
 										<span class="calculated-value" x-show="!timelineGroup" title="Zbroj paxa svih grupa" x-text="totalPaxOf(row) ?? '—'"></span>
 										<div class="timeline-activity">
 											<span class="fw-semibold" x-text="row.name"></span>
@@ -1983,6 +1997,21 @@
 												<span class="badge badge-deleted" x-show="isServiceDeleted(row.offerDayItemId)" title="Obrisano iz itinerara">Obrisana usluga</span>
 												<span class="badge badge-info" x-show="row.isActivity">Aktivnost</span>
 												<span class="badge badge-warning" x-show="row.isOptional">Fakultativno</span>
+												<button type="button" class="badge badge-light voucher-preview" x-show="timelineGroup && !row.isActivity && !isServiceDeleted(row.offerDayItemId)"
+													:title="'Pregled vaučera · ' + (timelineGroup?.name || '')" @click="openVoucherPreview(row)">
+													<i class="fa-solid fa-ticket"></i> Vaučer
+												</button>
+												<label class="badge badge-light voucher-preview" x-show="timelineGroup && !row.isActivity && !isServiceDeleted(row.offerDayItemId)"
+													title="Dodatni vaučer dobavljača (PDF) — ide vodičima uz vaučere grupe">
+													<input type="file" accept="application/pdf" multiple hidden @change="addVoucherAddOns(row, $event.target.files); $event.target.value = ''">
+													<i class="fa-solid fa-paperclip"></i> Dodatak
+												</label>
+												<template x-for="addOn in (timelineGroup ? row.voucherAddOns || [] : [])" :key="addOn.id">
+													<span class="badge badge-primary voucher-add-on">
+														<a href="#" :title="'Otvori ' + addOn.name" @click.prevent="openFinanceFile(addOn)"><i class="fa-solid fa-file-pdf"></i> <span x-text="addOn.name"></span></a>
+														<button type="button" title="Makni dodatak" @click="removeVoucherAddOn(row, addOn.id)"><i class="fa-solid fa-xmark"></i></button>
+													</span>
+												</template>
 											</span>
 										</div>
 										<div x-show="timelineGroup">
@@ -1997,10 +2026,23 @@
 													<span class="guide-name" x-text="guide.name"></span>
 												</template>
 											</button>
+											<button type="button" class="btn btn-xs btn-light-primary btn-fill" x-show="guideFillSourceRow?.id === row.id"
+												:title="'Dodijeli iste vodiče svim redovima grupe bez vodiča (' + guideFillTargetRows.length + ')'" @click="fillGuidesFromRow(row)">
+												<i class="fa-solid fa-arrow-down"></i> <span x-text="'Povuci (' + guideFillTargetRows.length + ')'"></span>
+											</button>
 										</div>
 										<span class="muted fs-sm" x-show="!timelineGroup" title="Vodič se dodjeljuje po grupi">po grupi</span>
+										<div class="guide-prices" x-show="timelineGroup">
+											<template x-for="guide in guidesByIds(row.guideIds)" :key="guide.id">
+												<input type="number" min="0" step="0.01" class="cell-input" placeholder="€" :title="'IN cijena · ' + guide.name" :aria-label="'IN cijena vodiča ' + guide.name"
+													:value="guideInPriceOf(row, guide.id)" @change="setGuideInPrice(row, guide.id, $event.target.value)">
+											</template>
+											<span class="muted fs-sm" x-show="!(row.guideIds || []).length">—</span>
+										</div>
+										<span class="muted fs-sm" x-show="!timelineGroup" title="Cijena vodiča se upisuje po grupi">po grupi</span>
 										<input type="text" maxlength="255" class="cell-input" placeholder="—" :disabled="!isTimelineEditable" x-model="row.meetingPoint" @change="updateTimelineRow(row, 'meetingPoint')">
-										<input type="text" maxlength="255" class="cell-input" placeholder="—" :disabled="!isTimelineEditable" x-model="row.note" @change="updateTimelineRow(row, 'note')">
+										<input type="text" maxlength="255" class="cell-input" placeholder="—" :disabled="!isTimelineEditable" x-model="row.note" @change="updateTimelineRow(row, 'note')" aria-label="Napomena timeline">
+										<input type="text" maxlength="255" class="cell-input" placeholder="—" :disabled="!isTimelineEditable" x-model="row.voucherNote" @change="updateTimelineRow(row, 'voucherNote')" aria-label="Napomena vaučer">
 										<div>
 											<button type="button" class="badge status-toggle" x-show="timelineGroup && !row.isActivity" :class="timelineRowStatus(row).class"
 												title="Status usluge za ovu grupu" @click.stop="openStatusMenu($event, row.offerDayItemId, row.id)">
@@ -2058,7 +2100,6 @@
 										<div class="fw-semibold" x-text="item.name"></div>
 										<div class="muted fs-sm">
 											<span class="badge badge-new" x-show="item.isNew">Nova usluga</span>
-											<span x-show="item.serviceHour" x-text="item.serviceHour"></span>
 											<span class="badge badge-light" x-show="item.serviceType && item.serviceType !== 'other'" x-text="serviceTypeLabel(item.serviceType)"></span>
 											<span class="badge badge-warning" x-show="item.isOptional">F</span>
 										</div>
@@ -2240,17 +2281,26 @@
 							<input id="group-name" class="form-input" type="text" maxlength="255" required x-model="groupForm.name" x-init="$nextTick(() => $el.select())">
 						</div>
 						<div class="form-group">
-							<label>Vozači</label>
+							<label for="group-note">Napomena</label>
+							<textarea id="group-note" class="form-input" rows="3" maxlength="1000" placeholder="Napomena za grupu…" x-model="groupForm.note"></textarea>
+						</div>
+						<div class="form-group">
+							<label>Vozači i predstavnik grupe</label>
 							<template x-for="(driver, driverIndex) in groupForm.drivers" :key="driver.id">
 								<div class="driver-form-row">
-									<input class="form-input" type="text" maxlength="100" placeholder="Ime i prezime" :aria-label="'Vozač ' + (driverIndex + 1) + ' — ime'" x-model="driver.name">
+									<select class="form-select driver-role" :aria-label="'Osoba ' + (driverIndex + 1) + ' — uloga'" x-model="driver.role">
+										<template x-for="(roleLabel, roleKey) in STAFF_ROLE_LABELS" :key="roleKey">
+											<option :value="roleKey" :selected="roleKey === driver.role" x-text="roleLabel"></option>
+										</template>
+									</select>
+									<input class="form-input" type="text" maxlength="100" placeholder="Ime i prezime" :aria-label="'Osoba ' + (driverIndex + 1) + ' — ime'" x-model="driver.name">
 									<input class="form-input" type="tel" maxlength="20" placeholder="+385…" :aria-label="'Vozač ' + (driverIndex + 1) + ' — telefon'" x-model="driver.phone">
-									<button type="button" class="btn btn-light-danger driver-remove" title="Obriši vozača" @click="removeDriverFromForm(driver.id)"><i class="fa-solid fa-trash"></i></button>
+									<button type="button" class="btn btn-light-danger driver-remove" title="Obriši osobu" @click="removeDriverFromForm(driver.id)"><i class="fa-solid fa-trash"></i></button>
 									<input class="form-input driver-note" type="text" maxlength="255" placeholder="Napomena za PDF (npr. vozi Dan 1–3, javlja se na licu mjesta)" :aria-label="'Vozač ' + (driverIndex + 1) + ' — napomena'" x-model="driver.note">
 								</div>
 							</template>
-							<div class="muted fs-sm" style="margin-bottom: 8px;" x-show="groupForm.drivers.length === 0">Još nema vozača — mogu se dodati i kasnije.</div>
-							<button type="button" class="btn btn-xs btn-dashed" @click="addDriverToForm()"><i class="fa-solid fa-plus"></i> Dodaj vozača</button>
+							<div class="muted fs-sm" style="margin-bottom: 8px;" x-show="groupForm.drivers.length === 0">Još nema vozača ni predstavnika grupe — mogu se dodati i kasnije.</div>
+							<button type="button" class="btn btn-xs btn-dashed" @click="addDriverToForm()"><i class="fa-solid fa-plus"></i> Dodaj osobu</button>
 						</div>
 					</div>
 					<div class="modal-footer">
@@ -2371,7 +2421,20 @@
 
 		const DEFAULT_SERVICE_STATUS = 'pending';
 
-		/** invoices.type. "Računi vodiča" hang on the offer in v1 and on a usluga in v2 (index.html?v=2). */
+		/** offer_group_drivers.role: the bus window sets each person as vozač or predstavnik grupe (formerly "interni vodič"). */
+		const STAFF_ROLE_LABELS = {
+			'driver': 'Vozač',
+			'group-representative': 'Predstavnik grupe',
+		};
+
+		/** Client country → timeline language, standing in for offers.pdf_language (hr, en, de, it, si, cz). */
+		const COUNTRY_LANGUAGES = { 'HRV': 'hr', 'AUT': 'de', 'DEU': 'de', 'CHE': 'de', 'ITA': 'it', 'SVN': 'si', 'CZE': 'cz' };
+
+		function timelineLanguageOf(offer) {
+			return offer.pdfLanguage || COUNTRY_LANGUAGES[offer.client?.country] || 'en';
+		}
+
+		/** invoices.type. "Računi vodiča" hang on the offer, like "Ostali računi", but with a vodič. */
 		const INVOICE_KIND_LABELS = {
 			'service': 'Račun usluga',
 			'guide': 'Računi vodiča',
@@ -2519,13 +2582,15 @@
 				groupId: group?.id || null,
 				offerDayItemId: service.id,
 				date,
-				startsAt: parseServiceHour(service.serviceHour),
+				startsAt: '',
 				endsAt: '',
 				pax: null,
 				name: service.name,
 				isOptional: service.isOptional,
 				meetingPoint: '',
 				note: '',
+				voucherNote: '',
+				guideInPrices: {},
 			};
 		}
 
@@ -2546,6 +2611,8 @@
 				isOptional: false,
 				meetingPoint: '',
 				note: '',
+				voucherNote: '',
+				guideInPrices: {},
 			};
 		}
 
@@ -2557,17 +2624,6 @@
 			return offer.days.flatMap(day => day.items
 				.filter(item => item.type === 'service' && !item.isDeleted)
 				.map(item => buildTimelineRow(item, day.date, group, 'shared-' + item.id)));
-		}
-
-		/** Takes the first time out of free-text service hours like "13.30h" or "09.30h/10.30h/11h"; empty when there is none. */
-		function parseServiceHour(serviceHour) {
-			const match = /(\d{1,2})(?:[.:](\d{2}))?\s*h/i.exec(serviceHour || '');
-
-			if (!match || Number(match[1]) > 23) {
-				return '';
-			}
-
-			return match[1].padStart(2, '0') + ':' + (match[2] || '00');
 		}
 
 		function readStoredJson(key) {
@@ -2635,7 +2691,7 @@
 				view: readStoredView(),
 				selectedOfferId: (offers.find(offer => offer.ref === FEATURED_OFFER_REF) || offers[0]).id,
 				search: '',
-				rasterVersion: new URLSearchParams(location.search).get('v') === '2' ? 'v2' : 'v1',
+				STAFF_ROLE_LABELS,
 				statusFilter: '',
 				toast: null,
 				toastTimer: null,
@@ -2658,7 +2714,7 @@
 				groupsByOffer: withDriverLists(readStoredJson('raster-prototype-groups')),
 				groupModal: null,
 				/** Kept separate from groupModal (which is nulled on close) so the form's bindings never read a null object. */
-				groupForm: { name: '', drivers: [] },
+				groupForm: { name: '', note: '', drivers: [] },
 				isAddingActivity: false,
 				newActivityName: '',
 				draggedActivityId: null,
@@ -2918,7 +2974,6 @@
 						id: generateId('added-service'),
 						type: 'service',
 						city: null,
-						voucherSubtext: null,
 						isOptional: false,
 						isNew: true,
 					};
@@ -3191,6 +3246,82 @@
 					}
 				},
 
+				/** Vodiči on the group's timeline rows (usluge and aktivnosti), each once. */
+				get groupGuides() {
+					const guideIds = this.orderedGroupRows.flatMap(row => row.guideIds || []);
+
+					return this.guidesByIds([...new Set(guideIds)]);
+				},
+
+				get groupVoucherServiceCount() {
+					return this.orderedGroupRows.filter(row => !row.isActivity).length;
+				},
+
+				/** The demo has no voucher template yet: in the CMS this downloads one ZIP with a voucher per usluga of the group. */
+				downloadVouchers() {
+					this.notify('Preuzimanje vaučera (ZIP) · ' + this.timelineGroup.name + ' · usluga: ' + this.groupVoucherServiceCount + ' · dodataka: ' + this.groupVoucherAddOnCount);
+				},
+
+				/** Sends the group's timeline PDF to the client; offer_groups.vouchers_sent_to_client_at. */
+				sendTimelineToClient() {
+					this.setGroupField('vouchersSentToClientAt', new Date().toISOString());
+					this.notify('Timeline poslan klijentu · ' + this.selectedOffer.client.name);
+				},
+
+				/** Najava vodiču: timeline PDF + vaučeri + napomene za najavu to every vodič of the group; offer_groups.vouchers_sent_to_tour_guides_at. */
+				sendToGuides() {
+					this.setGroupField('vouchersSentToTourGuidesAt', new Date().toISOString());
+					this.notify('Timeline i vaučeri poslani vodičima · ' + this.groupGuides.map(guide => guide.name).join(', '));
+				},
+
+				setGroupField(field, value) {
+					const groupId = this.timelineGroup.id;
+
+					this.updateGroups(this.selectedOffer.id, this.groupsOf(this.selectedOffer).map(group => group.id === groupId ? { ...group, [field]: value } : group));
+				},
+
+				formatSentAt(isoDate) {
+					return new Date(isoDate).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+				},
+
+				/** Supplier's own voucher PDFs (Plitvice, Sečovlje salt pans…) per group per usluga; they go to the vodiči with the group's vouchers. */
+				async addVoucherAddOns(row, fileList) {
+					const pdfFiles = [...fileList].filter(file => file.type === 'application/pdf');
+
+					if (pdfFiles.length < fileList.length) {
+						this.notify('Samo PDF datoteke');
+					}
+
+					const addOns = await Promise.all(pdfFiles.map(file => new Promise(resolve => {
+						const reader = new FileReader();
+
+						reader.onload = () => resolve({ id: generateId('voucher-add-on'), name: file.name, dataUrl: reader.result });
+						reader.readAsDataURL(file);
+					})));
+
+					row.voucherAddOns = [...(row.voucherAddOns || []), ...addOns];
+					this.persistTimeline();
+				},
+
+				removeVoucherAddOn(row, addOnId) {
+					row.voucherAddOns = (row.voucherAddOns || []).filter(addOn => addOn.id !== addOnId);
+					this.persistTimeline();
+				},
+
+				get groupVoucherAddOnCount() {
+					return this.orderedGroupRows.reduce((total, row) => total + (row.voucherAddOns || []).length, 0);
+				},
+
+				/** Timeline PDF goes out only in the client's language (offers.pdf_language). */
+				get timelineLanguage() {
+					return timelineLanguageOf(this.selectedOffer);
+				},
+
+				/** One voucher per group per usluga: the page reads the stored row (pax, time, vodič, napomena vaučer). */
+				openVoucherPreview(row) {
+					window.open('voucher.html?offer=' + this.selectedOffer.id + '&group=' + this.timelineGroup.id + '&row=' + row.id, '_blank');
+				},
+
 				/** The PDF page reads the same stored timeline, so it always shows the group's latest rows. */
 				openTimelinePdf() {
 					window.open('timeline-pdf.html?offer=' + this.selectedOffer.id + '&group=' + this.timelineGroup.id, '_blank');
@@ -3334,9 +3465,80 @@
 					const row = this.guideMenuRow;
 					const guideIds = row.guideIds || [];
 
-					row.guideIds = guideIds.includes(guideId)
-						? guideIds.filter(selectedId => selectedId !== guideId)
-						: [...guideIds, guideId];
+					if (guideIds.includes(guideId)) {
+						const { [guideId]: removedPrice, ...remainingPrices } = row.guideInPrices || {};
+
+						row.guideIds = guideIds.filter(selectedId => selectedId !== guideId);
+						row.guideInPrices = remainingPrices;
+					} else {
+						row.guideIds = [...guideIds, guideId];
+					}
+
+					this.persistTimeline();
+				},
+
+				/** The group's rows in timeline order (day, then start time), without deleted usluge. */
+				get orderedGroupRows() {
+					if (!this.timelineGroup) {
+						return [];
+					}
+
+					return this.selectedOffer.days
+						.flatMap(day => this.timelineRowsFor(day.date))
+						.filter(row => !this.isServiceDeleted(row.offerDayItemId));
+				},
+
+				get paxFillTargetRows() {
+					return this.orderedGroupRows.filter(row => row.pax === null || row.pax === undefined || row.pax === '');
+				},
+
+				/** Fill helper: the first row with a pax offers to copy it into every empty pax of the group. */
+				get paxFillSourceRow() {
+					if (this.paxFillTargetRows.length === 0) {
+						return null;
+					}
+
+					return this.orderedGroupRows.find(row => !this.paxFillTargetRows.includes(row)) || null;
+				},
+
+				fillPaxFromRow(sourceRow) {
+					const targetRows = this.paxFillTargetRows;
+
+					targetRows.forEach(targetRow => targetRow.pax = sourceRow.pax);
+					this.persistTimeline();
+					this.notify('Pax ' + sourceRow.pax + ' upisan u ' + targetRows.length + ' redova');
+				},
+
+				get guideFillTargetRows() {
+					return this.orderedGroupRows.filter(row => !(row.guideIds || []).length);
+				},
+
+				/** Fill helper: the first row with vodiči offers to assign the same vodiči to every row of the group that has none. */
+				get guideFillSourceRow() {
+					if (this.guideFillTargetRows.length === 0) {
+						return null;
+					}
+
+					return this.orderedGroupRows.find(row => (row.guideIds || []).length) || null;
+				},
+
+				fillGuidesFromRow(sourceRow) {
+					const targetRows = this.guideFillTargetRows;
+
+					targetRows.forEach(targetRow => targetRow.guideIds = [...sourceRow.guideIds]);
+					this.persistTimeline();
+					this.notify('Vodiči dodijeljeni u ' + targetRows.length + ' redova');
+				},
+
+				/** Vodič IN: the guide's purchase price for this usluga on this bus, one per assigned guide (pivot timeline_item_tour_guide.in_price). */
+				guideInPriceOf(row, guideId) {
+					return (row.guideInPrices || {})[guideId] ?? '';
+				},
+
+				setGuideInPrice(row, guideId, value) {
+					const price = value === '' ? null : Number(value);
+
+					row.guideInPrices = { ...(row.guideInPrices || {}), [guideId]: price };
 					this.persistTimeline();
 				},
 
@@ -3347,13 +3549,14 @@
 				openGroupModal(offer, group = null) {
 					this.groupForm = {
 						name: group?.name || 'Grupa ' + (this.groupsOf(offer).length + 1),
-						drivers: (group?.drivers || []).map(driver => ({ note: '', ...driver })),
+						note: group?.note || '',
+						drivers: (group?.drivers || []).map(driver => ({ note: '', role: 'driver', ...driver })),
 					};
 					this.groupModal = { offerId: offer.id, offerRef: offer.ref, groupId: group?.id || null };
 				},
 
 				addDriverToForm() {
-					this.groupForm.drivers.push({ id: generateId('driver'), name: '', phone: '', note: '' });
+					this.groupForm.drivers.push({ id: generateId('driver'), role: 'driver', name: '', phone: '', note: '' });
 				},
 
 				removeDriverFromForm(driverId) {
@@ -3361,13 +3564,21 @@
 				},
 
 				driverNamesOf(group) {
-					return group.drivers.map(driver => driver.name || 'Vozač').join(', ');
+					return group.drivers.map(driver => (driver.name || STAFF_ROLE_LABELS[driver.role || 'driver']) + (driver.role === 'group-representative' ? ' (predstavnik)' : '')).join(', ');
+				},
+
+				/** The dot next to the bus: green once the vouchers went to the vodiči (vouchers_sent_to_tour_guides_at), red until then. */
+				voucherSentStatusOf(group) {
+					const guidesStatus = group.vouchersSentToTourGuidesAt ? 'poslano ' + this.formatSentAt(group.vouchersSentToTourGuidesAt) : 'nije poslano';
+					const clientStatus = group.vouchersSentToClientAt ? 'poslano ' + this.formatSentAt(group.vouchersSentToClientAt) : 'nije poslano';
+
+					return 'Vaučeri vodičima: ' + guidesStatus + '\nKlijentu: ' + clientStatus;
 				},
 
 				/** Hover text on the raster group chip: every driver with their phone and note, one per line. */
 				driverContactsOf(group) {
 					return group.drivers.length
-						? group.drivers.map(driver => [driver.name || 'Vozač', driver.phone, driver.note].filter(Boolean).join(' · ')).join('\n')
+						? group.drivers.map(driver => [STAFF_ROLE_LABELS[driver.role || 'driver'] + ': ' + (driver.name || '—'), driver.phone, driver.note].filter(Boolean).join(' · ')).join('\n')
 						: 'Bez vozača';
 				},
 
@@ -3379,8 +3590,9 @@
 						...groups.find(existing => existing.id === groupId),
 						id: groupId || generateId('group'),
 						name: this.groupForm.name.trim(),
+						note: this.groupForm.note.trim(),
 						drivers: this.groupForm.drivers
-							.map(driver => ({ id: driver.id, name: driver.name.trim(), phone: driver.phone.trim(), note: driver.note.trim() }))
+							.map(driver => ({ id: driver.id, role: driver.role || 'driver', name: driver.name.trim(), phone: driver.phone.trim(), note: driver.note.trim() }))
 							.filter(driver => driver.name || driver.phone || driver.note),
 					};
 
@@ -3518,12 +3730,12 @@
 					return this.financeFilesOf(offer).filter(financeFile => financeFile.serviceId === service.id && financeFile.kind !== 'guide');
 				},
 
-				/** v1: the offer's "Računi vodiča" (no usluga); v2: those of one usluga. */
+				/** The offer's "Računi vodiča". */
 				guideInvoicesOf(offer, service = null) {
 					return this.financeFilesOf(offer).filter(financeFile => financeFile.kind === 'guide' && (financeFile.serviceId ?? null) === (service?.id ?? null));
 				},
 
-				/** With a usluga the PDFs are its "Račun usluga" (or, in v2, its "Računi vodiča"); without one the offer's "Ostali računi" or v1 "Računi vodiča". */
+				/** With a usluga the PDFs are its "Račun usluga"; without one the offer's "Ostali računi" or "Računi vodiča". */
 				openInvoiceModal(offer, service = null, kind = null) {
 					const invoiceKind = kind ?? (service ? 'service' : 'other');
 					const serviceGuides = invoiceKind === 'guide' && service ? this.rasterGuidesOf(offer, service.id) : [];
@@ -3538,7 +3750,7 @@
 					};
 				},
 
-				/** The vodič picker offers the guides on the usluga (v2) or on the offer's timelines (v1). */
+				/** The vodič picker offers the guides on the offer's timelines. */
 				get invoiceGuideOptions() {
 					if (!this.invoiceModal) {
 						return [];

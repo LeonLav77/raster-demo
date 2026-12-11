@@ -187,6 +187,7 @@
 			.groups { grid-template-columns: minmax(0, 1fr); }
 			.group-facts div { grid-template-columns: 22px 90px minmax(0, 1fr); }
 		}
+		.language-select { padding: 3px 6px; border: 1px solid #d6d9e4; border-radius: 6px; font: inherit; }
 	</style>
 </head>
 <body>
@@ -207,6 +208,20 @@
 		const GROUPS_KEY = 'raster-prototype-groups';
 		const TIMELINE_ITEMS_KEY = 'raster-prototype-timeline-items';
 		const FREE_TEXTS_KEY = 'raster-prototype-partner-announcement-texts';
+		const ANNOUNCEMENT_LANGUAGES_KEY = 'raster-prototype-announcement-languages';
+
+		/**
+		 * services.announcement_language: set on the usluga, default hr. It follows where the partner is (Gardaland → it,
+		 * Split → hr), not the group's nationality. The demo translates the fixed sentences of the mail.
+		 */
+		const ANNOUNCEMENT_TEXTS = {
+			'hr': { name: 'Hrvatski', greeting: 'Poštovani,', intro: 'šaljem najavu za grupu:', introMany: 'šaljem najavu za grupe:', confirm: 'Ljubazno molim pisanu potvrdu termina.', closing: 'Lijep pozdrav', subject: 'Najava grupe' },
+			'en': { name: 'English', greeting: 'Dear partner,', intro: 'please find the announcement for the group:', introMany: 'please find the announcement for the groups:', confirm: 'Kindly confirm the booking in writing.', closing: 'Best regards', subject: 'Group announcement' },
+			'de': { name: 'Deutsch', greeting: 'Sehr geehrte Damen und Herren,', intro: 'hiermit melden wir folgende Gruppe an:', introMany: 'hiermit melden wir folgende Gruppen an:', confirm: 'Wir bitten um eine schriftliche Bestätigung des Termins.', closing: 'Mit freundlichen Grüßen', subject: 'Gruppenanmeldung' },
+			'it': { name: 'Italiano', greeting: 'Gentili signori,', intro: 'vi inviamo la prenotazione per il gruppo:', introMany: 'vi inviamo la prenotazione per i gruppi:', confirm: 'Vi preghiamo di confermare per iscritto.', closing: 'Cordiali saluti', subject: 'Prenotazione gruppo' },
+			'si': { name: 'Slovenščina', greeting: 'Spoštovani,', intro: 'pošiljam najavo za skupino:', introMany: 'pošiljam najavo za skupine:', confirm: 'Prosim za pisno potrditev termina.', closing: 'Lep pozdrav', subject: 'Najava skupine' },
+			'cz': { name: 'Čeština', greeting: 'Vážení,', intro: 'zasílám ohlášení skupiny:', introMany: 'zasílám ohlášení skupin:', confirm: 'Prosím o písemné potvrzení termínu.', closing: 'S pozdravem', subject: 'Ohlášení skupiny' },
+		};
 
 		const WEEKDAYS = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 
@@ -304,10 +319,11 @@
 				.filter(Boolean);
 		}
 
-		function paxLabelOf(row, guides, drivers) {
+		function paxLabelOf(row, guides, drivers, representatives) {
 			return (Number.isFinite(row.pax) ? row.pax + ' pax' : 'pax naknadno')
 				+ (guides.length ? ' + vodič' : '')
-				+ (drivers.length ? ' + vozač' : '');
+				+ (drivers.length ? ' + vozač' : '')
+				+ (representatives.length ? ' + predstavnik grupe' : '');
 		}
 
 		function renderGroupBlock(group, row) {
@@ -315,7 +331,8 @@
 			const name = element('div', 'group-name');
 			const facts = element('dl', 'group-facts');
 			const guides = guidesOf(row);
-			const drivers = driversOf(group);
+			const drivers = driversOf(group).filter(person => (person.role || 'driver') === 'driver');
+			const representatives = driversOf(group).filter(person => person.role === 'group-representative');
 			const addFact = (iconName, label, value, isMissing = false) => {
 				const fact = element('div');
 
@@ -325,13 +342,17 @@
 
 			name.append(icon('fa-bus'), group.name);
 			addFact('fa-calendar-day', 'Dan i vrijeme', weekdayOf(row.date) + ', ' + fullDate(row.date) + ' u ' + formatTime(row.startsAt, row.endsAt));
-			addFact('fa-users', 'Broj gostiju', paxLabelOf(row, guides, drivers), !Number.isFinite(row.pax));
+			addFact('fa-users', 'Broj gostiju', paxLabelOf(row, guides, drivers, representatives), !Number.isFinite(row.pax));
 			addFact('fa-user-tie', 'Vodič', guides.length
 				? guides.map(guide => guide.name + (guide.phone ? ' ' + guide.phone : '')).join(', ')
 				: 'nije još dodijeljen', !guides.length);
 			addFact('fa-id-card', 'Vozač', drivers.length
 				? drivers.map(driver => (driver.name || 'Vozač') + (driver.phone ? ' ' + driver.phone : '')).join(', ')
 				: 'TBA', !drivers.length);
+
+			if (representatives.length) {
+				addFact('fa-user-shield', 'Predstavnik grupe', representatives.map(person => (person.name || '—') + (person.phone ? ' ' + person.phone : '')).join(', '));
+			}
 
 			if (row.meetingPoint) {
 				addFact('fa-location-dot', 'Mjesto', row.meetingPoint);
@@ -402,7 +423,17 @@
 
 			addHeadRow('Od', 'operations@travel-tilago.hr');
 			addHeadRow('Za', 'Partner usluge', '(email iz kontakta usluge)');
-			addHeadRow('Predmet', 'Najava grupe ' + offer.client.name + ' · ' + fullDate(service.date) + ' · ' + service.name, null, 'mail-subject');
+			const languageRow = element('div', 'mail-head-row');
+			const languageSelect = element('select', 'language-select');
+			const languageCell = element('div', 'value');
+
+			Object.entries(ANNOUNCEMENT_TEXTS).forEach(([languageKey, texts]) => languageSelect.add(new Option(languageKey.toUpperCase() + ' · ' + texts.name, languageKey)));
+			languageSelect.value = readStoredJson(ANNOUNCEMENT_LANGUAGES_KEY)[service.id] || 'hr';
+			languageSelect.setAttribute('aria-label', 'Jezik najave');
+			languageCell.append(languageSelect, element('span', 'hint', ' polje usluge · zadano HR · prema lokaciji partnera'));
+			languageRow.append(element('div', 'label', 'Jezik'), languageCell);
+			head.appendChild(languageRow);
+			addHeadRow('Predmet', '', null, 'mail-subject');
 
 			const body = element('div', 'mail-body');
 			const serviceTitle = element('div', 'service-title', service.name);
@@ -411,7 +442,7 @@
 			const freeText = element('textarea');
 			const signature = element('div', 'signature');
 
-			serviceTitle.appendChild(element('span', null, offer.ref + ' · ' + offer.client.name + (service.serviceHour ? ' · planirano ' + service.serviceHour : '')));
+			serviceTitle.appendChild(element('span', null, offer.ref + ' · ' + offer.client.name));
 			groupRows.forEach(({ group, row }) => groupsGrid.appendChild(renderGroupBlock(group, row)));
 
 			freeTextLabel.htmlFor = 'free-text';
@@ -429,15 +460,39 @@
 
 			signature.append(element('strong', null, 'Travel TILAGO · Operations'), 'operations@travel-tilago.hr · +385 91 6189 394');
 
+			const greeting = element('p');
+			const intro = element('p');
+			const confirmLine = element('p');
+			const closing = element('p');
+			const subject = head.querySelector('.mail-subject');
+			const applyLanguage = () => {
+				const texts = ANNOUNCEMENT_TEXTS[languageSelect.value];
+
+				greeting.textContent = texts.greeting;
+				intro.textContent = groupRows.length > 1 ? texts.introMany : texts.intro;
+				confirmLine.textContent = texts.confirm;
+				closing.textContent = texts.closing;
+				subject.textContent = texts.subject + ' ' + offer.client.name + ' · ' + fullDate(service.date) + ' · ' + service.name;
+			};
+
+			languageSelect.addEventListener('change', () => {
+				const languages = readStoredJson(ANNOUNCEMENT_LANGUAGES_KEY);
+
+				languages[service.id] = languageSelect.value;
+				writeStoredJson(ANNOUNCEMENT_LANGUAGES_KEY, languages);
+				applyLanguage();
+			});
+			applyLanguage();
+
 			body.append(
-				element('p', null, 'Poštovani,'),
-				element('p', null, groupRows.length > 1 ? 'šaljem najavu za grupe:' : 'šaljem najavu za grupu:'),
+				greeting,
+				intro,
 				serviceTitle,
 				groupRows.length ? groupsGrid : element('p', 'empty', 'Usluga još nije na timelineu nijedne grupe.'),
 				freeTextLabel,
 				freeText,
-				element('p', null, 'Ljubazno molim pisanu potvrdu termina.'),
-				element('p', null, 'Lijep pozdrav / Schöne Grüße / Best regards'),
+				confirmLine,
+				closing,
 				signature,
 			);
 
